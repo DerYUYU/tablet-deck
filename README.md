@@ -12,12 +12,26 @@ Akkuzahl, passend zu den weißen Symbolen der Taskleiste im dunklen Design:
 | grün | lädt oder voll am Kabel |
 
 Ohne verbundenen Controller ist das Symbol **ausgeblendet**. Das Programm
-läuft unsichtbar weiter, prüft alle 30 Sekunden und blendet das Symbol
-wieder ein, sobald der Controller verbunden ist.
+läuft unsichtbar weiter und blendet das Symbol sofort wieder ein, sobald der
+Controller verbunden ist.
+
+Verbinden und Trennen meldet Windows als Geräteereignis (`WM_DEVICECHANGE`
+für die HID-Geräteklasse, siehe `device_watch.py`), das Symbol reagiert
+darauf ohne Verzögerung. Weil Bluetooth-Ereignisse unter Windows nicht immer
+zuverlässig ankommen, prüft das Tool zusätzlich alle 10 Sekunden die
+Geräteliste (ohne das Gerät zu öffnen). Den Akkustand liest es beim
+Verbinden sofort und danach alle 30 Sekunden. Ein Lesefehler am Gerät gilt
+als getrennt und blendet das Symbol aus.
+
+Wie schnell Windows ein Bluetooth-Trennen selbst bemerkt, hängt vom
+Bluetooth-Stack ab: Beim Ausschalten per PS-Taste meldet sich der
+Controller normalerweise ab, bei leerem Akku oder Funkabriss merkt Windows
+es erst nach dem Bluetooth-Verbindungs-Timeout. Das Tool kann nicht
+schneller sein als Windows.
 
 Tooltip beim Drüberfahren, z. B. `DualSense: 35 %, lädt nicht, Bluetooth`.
 Unter 20 % kommt einmalig eine Windows-Benachrichtigung, erneut erst nach
-Aufladen über 30 %. Aktualisierung alle 30 Sekunden.
+Aufladen über 30 %.
 
 Der Controller meldet den Akku in 10er-Stufen, angezeigt wird wie beim
 Linux-Treiber die Mitte der Stufe (5, 15, 25 … 95, 100).
@@ -81,8 +95,10 @@ C:\Python\Python312\python.exe -m pytest
 ```
 
 Die Tests prüfen Report-Auswertung, Zahlenfarben, Tooltip,
-Benachrichtigungslogik, Aus- und Einblenden des Symbols und das gezeichnete
-Symbol in allen Größen, ohne echten Controller.
+Benachrichtigungslogik, Aus- und Einblenden des Symbols, das gezeichnete
+Symbol in allen Größen, den Ablauf bei Verbinden, Trennen und Lesefehlern
+sowie das Nachrichtenfenster für Geräteereignisse mit simulierten
+`WM_DEVICECHANGE`-Nachrichten, alles ohne echten Controller.
 
 ## Dependencies
 
@@ -94,7 +110,8 @@ Symbol in allen Größen, ohne echten Controller.
 - **Pillow**: Wird von pystray für das Symbol benötigt und zeichnet hier
   Glyphe und Zahl. War bereits installiert.
 
-Alles andere (Registry für Autostart, Threads) kommt aus der Standardbibliothek.
+Alles andere (Registry für Autostart, Threads, Geräteereignisse per ctypes)
+kommt aus der Standardbibliothek.
 
 ## Symbol und Schrift
 
@@ -130,7 +147,7 @@ Alles andere (Registry für Autostart, Threads) kommt aus der Standardbibliothek
 
 ### Nur lesen, Verhalten gegenüber Steam
 
-Das Tool öffnet den Controller alle 30 Sekunden kurz geteilt, liest einen
+Das Tool öffnet den Controller beim Verbinden und danach alle 30 Sekunden kurz geteilt, liest einen
 Input-Report und schließt wieder. Es sendet nie Output-Reports (keine LEDs,
 keine Vibration, keine Trigger-Einstellungen) und fängt keine Eingaben ab;
 Windows verteilt Input-Reports an jeden offenen Handle, Steam bekommt also

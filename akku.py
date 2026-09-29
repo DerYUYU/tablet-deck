@@ -86,12 +86,20 @@ def _read_battery(dev, seconds: float) -> Battery | None:
     return None
 
 
+def _dualsenses():
+    return [info for info in hid.enumerate(SONY_VID) if info["product_id"] in DUALSENSE_PIDS]
+
+
+def controller_present() -> bool:
+    """Nur die Geräteliste prüfen, ohne das Gerät zu öffnen."""
+    return bool(_dualsenses())
+
+
 def read_battery() -> Battery | None:
     """Öffnet den Controller geteilt (hidapi nutzt unter Windows Share-Modus),
-    liest einen Report und schließt wieder. Sendet nie Output-Reports."""
-    for info in hid.enumerate(SONY_VID):
-        if info["product_id"] not in DUALSENSE_PIDS:
-            continue
+    liest einen Report und schließt wieder. Sendet nie Output-Reports.
+    Lesefehler (z. B. Controller gerade getrennt) ergeben None, also "getrennt"."""
+    for info in _dualsenses():
         dev = hid.device()
         try:
             dev.open_path(info["path"])
@@ -103,7 +111,31 @@ def read_battery() -> Battery | None:
             if battery:
                 return battery
         except OSError:
-            pass
+            pass  # Gerät während des Lesens verschwunden
         finally:
             dev.close()
     return None
+
+
+class Scheduler:
+    """Entscheidet pro Durchlauf: ausblenden, Akku lesen oder nichts tun.
+
+    Durchläufe kommen sofort bei einem Geräteereignis und sonst alle 10 s.
+    Ist der Controller neu da, wird sofort gelesen, danach alle 30 s.
+    """
+
+    READ_INTERVAL = 30
+
+    def __init__(self):
+        self.last_read = None  # Zeitpunkt des letzten erfolgreichen Lesens, None = getrennt
+
+    def decide(self, present: bool, now: float) -> str | None:
+        if not present:
+            self.last_read = None
+            return "hide"
+        if self.last_read is None or now - self.last_read >= self.READ_INTERVAL:
+            return "read"
+        return None
+
+    def read_done(self, battery: Battery | None, now: float):
+        self.last_read = None if battery is None else now
