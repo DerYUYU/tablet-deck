@@ -46,17 +46,14 @@ def parse_report(data) -> Battery | None:
     return None  # 0xa/0xb/0xf: Temperatur-, Spannungs- oder Ladefehler
 
 
-def color_for(percent: int) -> str:
-    if percent >= 50:
+def number_color(battery: Battery) -> str:
+    """Farbe der Zahl: grün am Kabel, rot bis 20 %, sonst weiß."""
+    if battery.charging or battery.full:
         return "green"
-    if percent > 20:
-        return "yellow"
-    return "red"
+    return "red" if battery.percent <= 20 else "white"
 
 
-def tooltip(battery: Battery | None) -> str:
-    if battery is None:
-        return "DualSense: nicht verbunden"
+def tooltip(battery: Battery) -> str:
     state = "voll" if battery.full else "lädt" if battery.charging else "lädt nicht"
     return f"DualSense: {battery.percent} %, {state}, {battery.connection}"
 

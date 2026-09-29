@@ -1,48 +1,38 @@
-"""Tray-Symbol mit dem Akkustand des DualSense. Start ohne Konsole: pythonw akku_tray.pyw"""
+"""Tray-Symbol mit dem Akkustand des DualSense. Start ohne Konsole: pythonw akku_tray.pyw
 
+Ohne verbundenen Controller ist das Symbol ausgeblendet, das Programm prüft
+im Hintergrund weiter und blendet es wieder ein, sobald der Controller da ist.
+"""
+
+import ctypes
 import sys
 import threading
 import winreg
 from pathlib import Path
 
 import pystray
-from PIL import Image, ImageDraw, ImageFont
+from pystray._util import serialized_image, win32
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import akku  # noqa: E402
+import tray_symbol  # noqa: E402
 
 INTERVAL = 30
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 RUN_NAME = "DualSenseAkku"
-COLORS = {"green": ((40, 170, 60), "black"), "yellow": ((240, 200, 0), "black"),
-          "red": ((210, 30, 30), "white")}
+SM_CXSMICON = 49
 
 
-def make_icon(battery: akku.Battery | None) -> Image.Image:
-    size = 64
-    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(img)
-    if battery is None:
-        bg, fg, text = (128, 128, 128), "white", "–"
-    else:
-        (bg, fg), text = COLORS[akku.color_for(battery.percent)], str(battery.percent)
-    draw.rounded_rectangle((0, 0, size - 1, size - 1), radius=8, fill=bg)
-    text_height = size
-    if battery and (battery.charging or battery.full):
-        # Ladezeichen: weißer Balken unten
-        draw.rectangle((0, size - 12, size - 1, size - 1), fill="white")
-        text_height = size - 12
-    # größte Schrift, die in die freie Fläche passt
-    for font_size in range(60, 10, -2):
-        try:
-            font = ImageFont.truetype("arialbd.ttf", font_size)
-        except OSError:
-            font = ImageFont.load_default(font_size)
-        left, top, right, bottom = draw.textbbox((0, 0), text, font=font, anchor="mm")
-        if right - left <= size - 2 and bottom - top <= text_height - 4:
-            break
-    draw.text((size / 2, text_height / 2), text, fill=fg, font=font, anchor="mm")
-    return img
+class Icon(pystray.Icon):
+    """pystray lädt das Bild mit LR_DEFAULTSIZE als 32-px-Symbol, Windows
+    verkleinert es dann unscharf. Hier wird es in der echten Tray-Größe geladen."""
+
+    def _assert_icon_handle(self):
+        if self._icon_handle:
+            return
+        size = ctypes.windll.user32.GetSystemMetrics(SM_CXSMICON)
+        with serialized_image(self.icon, "ICO") as path:
+            self._icon_handle = win32.LoadImage(None, path, win32.IMAGE_ICON, size, size, win32.LR_LOADFROMFILE)
 
 
 def autostart_command() -> str:
@@ -68,19 +58,19 @@ def toggle_autostart(_icon=None, _item=None):
 
 
 def main():
+    ctypes.windll.shcore.SetProcessDpiAwareness(2)  # echte Tray-Größe bei 125/150/200 % statt 16 px hochskaliert
     stop = threading.Event()
     alarm = akku.LowBatteryAlarm()
+    size = ctypes.windll.user32.GetSystemMetrics(SM_CXSMICON)
 
     def quit_app(icon, _item):
         stop.set()
         icon.stop()
 
     def poll(icon):
-        icon.visible = True
         while not stop.is_set():
             battery = akku.read_battery()
-            icon.icon = make_icon(battery)
-            icon.title = akku.tooltip(battery)
+            tray_symbol.refresh(icon, battery, size)
             if alarm.update(battery):
                 icon.notify(f"Akku bei {battery.percent} %. Bitte bald laden.", "DualSense-Akku niedrig")
             stop.wait(INTERVAL)
@@ -89,8 +79,7 @@ def main():
         pystray.MenuItem("Beim Windows-Start starten", toggle_autostart, checked=autostart_enabled),
         pystray.MenuItem("Beenden", quit_app),
     )
-    icon = pystray.Icon("dualsense-akku", make_icon(None), "DualSense: wird gelesen …", menu)
-    icon.run(setup=poll)
+    Icon("dualsense-akku", menu=menu).run(setup=poll)
 
 
 if __name__ == "__main__":

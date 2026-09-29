@@ -2,15 +2,18 @@
 
 Taskleisten-Anzeige für den Akku eines PS5-DualSense-Controllers über Bluetooth (USB geht auch).
 
-Das Tray-Symbol zeigt die Akkuzahl direkt an:
+Das Tray-Symbol zeigt oben eine kleine Controller-Glyphe und darunter die
+Akkuzahl, passend zu den weißen Symbolen der Taskleiste im dunklen Design:
 
-| Anzeige | Bedeutung |
+| Zahl | Bedeutung |
 |---|---|
-| grün | ab 50 % |
-| gelb | 21 bis 49 % |
+| weiß | normal |
 | rot | bis 20 % |
-| weißer Balken unten | lädt oder voll |
-| grau "–" | kein Controller verbunden |
+| grün | lädt oder voll am Kabel |
+
+Ohne verbundenen Controller ist das Symbol **ausgeblendet**. Das Programm
+läuft unsichtbar weiter, prüft alle 30 Sekunden und blendet das Symbol
+wieder ein, sobald der Controller verbunden ist.
 
 Tooltip beim Drüberfahren, z. B. `DualSense: 35 %, lädt nicht, Bluetooth`.
 Unter 20 % kommt einmalig eine Windows-Benachrichtigung, erneut erst nach
@@ -38,6 +41,25 @@ manchmal im ausgeblendeten Bereich (Pfeil ^) ab. Dauerhaft sichtbar machen:
 Einstellungen > Personalisierung > Taskleiste > Andere Taskleistensymbole >
 `pythonw.exe` bzw. "Python" einschalten.
 
+Ist der Controller beim Start nicht verbunden, erscheint zunächst kein
+Symbol. Das ist Absicht.
+
+## Beenden
+
+Mit sichtbarem Symbol: Rechtsklick > "Beenden".
+
+Ohne sichtbares Symbol (Controller aus), eine der beiden Möglichkeiten:
+
+- Controller einschalten, bis das Symbol erscheint, dann Rechtsklick > "Beenden".
+- PowerShell, beendet nur dieses Tool und keine anderen Python-Programme:
+
+  ```
+  Get-CimInstance Win32_Process -Filter "name='pythonw.exe'" | Where-Object { $_.CommandLine -like '*akku_tray.pyw*' } | ForEach-Object { Stop-Process -Id $_.ProcessId }
+  ```
+
+Im Task-Manager heißt der Prozess "pythonw.exe" (Registerkarte Details, die
+Spalte "Befehlszeile" zeigt `akku_tray.pyw`).
+
 ## Autostart
 
 Rechtsklick auf das Symbol > "Beim Windows-Start starten". Das legt den Wert
@@ -49,7 +71,7 @@ Verschieben des Ordners einmal aus- und wieder einschalten.
 ## Deinstallation
 
 1. Falls aktiv: Rechtsklick > "Beim Windows-Start starten" ausschalten.
-2. Rechtsklick > "Beenden".
+2. Beenden, siehe oben.
 3. Ordner löschen. Optional: `python -m pip uninstall hidapi pystray`.
 
 ## Tests
@@ -58,8 +80,9 @@ Verschieben des Ordners einmal aus- und wieder einschalten.
 C:\Python\Python312\python.exe -m pytest
 ```
 
-Die Tests prüfen Report-Auswertung, Farbschwellen, Tooltip und
-Benachrichtigungslogik ohne echten Controller.
+Die Tests prüfen Report-Auswertung, Zahlenfarben, Tooltip,
+Benachrichtigungslogik, Aus- und Einblenden des Symbols und das gezeichnete
+Symbol in allen Größen, ohne echten Controller.
 
 ## Dependencies
 
@@ -68,10 +91,28 @@ Benachrichtigungslogik ohne echten Controller.
   hidapi öffnet das Gerät unter Windows im Share-Modus, also nicht exklusiv.
 - **pystray**: Ein Tray-Symbol mit Kontextmenü und Benachrichtigung ginge nur
   über viel ctypes-Code gegen `Shell_NotifyIcon` und eine eigene Fensterschleife.
-- **Pillow**: Wird von pystray für das Symbol benötigt und zeichnet hier die
-  Zahl ins Symbol. War bereits installiert.
+- **Pillow**: Wird von pystray für das Symbol benötigt und zeichnet hier
+  Glyphe und Zahl. War bereits installiert.
 
 Alles andere (Registry für Autostart, Threads) kommt aus der Standardbibliothek.
+
+## Symbol und Schrift
+
+- **Controller-Glyphe**: `ic_fluent_xbox_controller_20_filled` (Codepoint
+  U+EEB8) aus [Microsoft Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons),
+  MIT-Lizenz, siehe `assets/LICENSE-fluentui-system-icons.txt`. Einmalig aus
+  `fonts/FluentSystemIcons-Filled.ttf` gerendert und als fertige PNGs je
+  Tray-Größe abgelegt (`assets/controller_16.png` bei Schriftgröße 9 px, `_20`
+  bei 12, `_24` bei 14, `_32` bei 18). Die Font-Datei selbst (2,5 MB) ist
+  nicht im Repo, es wird nur diese eine Glyphe gebraucht.
+- **Zahl**: Segoe UI Variable Semibold, die Systemschrift von Windows 11. Sie
+  wird zur Laufzeit aus `C:\Windows\Fonts` geladen und nicht mitgeliefert
+  (Lizenz erlaubt keine Weitergabe). Fehlt sie, wird Segoe UI Bold genommen.
+- Das Symbol wird pixelgenau in der echten Tray-Größe gezeichnet (16 px bei
+  100 %, 20/24/32 px bei 125/150/200 %). pystray lädt Symbole sonst als
+  32-px-Icon, das Windows unscharf verkleinert; `akku_tray.pyw` lädt es
+  deshalb über eine kleine Unterklasse in der richtigen Größe. Die
+  Unterklasse nutzt interne Teile von pystray (getestet mit 0.19.5).
 
 ## Technik und Quellen
 

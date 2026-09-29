@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from akku import Battery, LowBatteryAlarm, color_for, parse_report, tooltip  # noqa: E402
+from akku import Battery, LowBatteryAlarm, number_color, parse_report, tooltip  # noqa: E402
 
 
 def bt_report(status):
@@ -46,18 +46,21 @@ def test_parse_without_battery(data):
     assert parse_report(data) is None
 
 
-@pytest.mark.parametrize("percent, color", [
-    (100, "green"), (50, "green"), (49, "yellow"), (21, "yellow"),
-    (20, "red"), (5, "red"),
+@pytest.mark.parametrize("battery, color", [
+    (Battery(100, False, True, "USB"), "green"),       # voll am Kabel
+    (Battery(15, True, False, "USB"), "green"),        # Laden hat Vorrang vor rot
+    (Battery(85, False, False, "Bluetooth"), "white"),
+    (Battery(25, False, False, "Bluetooth"), "white"),
+    (Battery(15, False, False, "Bluetooth"), "red"),
+    (Battery(5, False, False, "Bluetooth"), "red"),
 ])
-def test_color_thresholds(percent, color):
-    assert color_for(percent) == color
+def test_number_color(battery, color):
+    assert number_color(battery) == color
 
 
 def test_tooltip():
     assert tooltip(Battery(35, False, False, "Bluetooth")) == "DualSense: 35 %, lädt nicht, Bluetooth"
     assert tooltip(Battery(55, True, False, "USB")) == "DualSense: 55 %, lädt, USB"
-    assert tooltip(None) == "DualSense: nicht verbunden"
 
 
 def bat(percent, charging=False):
