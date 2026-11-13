@@ -13,7 +13,7 @@ const PUB = path.join(ROOT, 'public');
 const LOG = path.join(ROOT, 'deck.log');
 const ADB = process.env.DECK_ADB || path.join(process.env.LOCALAPPDATA,
   'Microsoft', 'WinGet', 'Packages', 'Google.PlatformTools_Microsoft.Winget.Source_8wekyb3d8bbwe', 'platform-tools', 'adb.exe');
-const BRIGHT_ON = 110;   // 0 bis 255
+const BRIGHT_ON = 60;    // 0 bis 255
 const BRIGHT_OFF = 0;
 
 function log(msg) {
