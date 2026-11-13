@@ -112,7 +112,15 @@ function DiscordState($k) {
 function DiscordToggle($k) {
   $b = DiscordButton $k
   if (-not $b) { throw 'Discord-Knopf nicht gefunden (Discord-Fenster offen?)' }
+  $before = DiscordState $k
   $b.GetCurrentPattern($TOGGLE).Toggle()
+  # warten, bis Discord umgeschaltet hat, damit die Anzeige stimmt und der naechste Druck frisch sucht
+  $sw = [Diagnostics.Stopwatch]::StartNew()
+  while ($sw.ElapsedMilliseconds -lt 800) {
+    if ((DiscordState $k) -ne $before) { return }
+    Start-Sleep -Milliseconds 25
+  }
+  throw 'Discord hat nicht umgeschaltet'
 }
 try { $null = DiscordWindow } catch {}
 
