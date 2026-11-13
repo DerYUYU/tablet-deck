@@ -102,40 +102,28 @@ function renderLimits() {
 }
 setInterval(renderLimits, 1000);
 
-// ---------- PC und Internet (obere Leiste) ----------
+// ---------- PC-Werte (obere Leiste) ----------
 // Grenzen: orange / rot
 const lvl = (v, w, r) => v === null || v === undefined ? '' : v >= r ? 'r' : v >= w ? 'w' : '';
-const num = v => v === null || v === undefined ? '–' : (v >= 10 ? Math.round(v) : v.toFixed(1)).toString().replace('.', ',');
-function setBar(id, pct, cls) { const u = $(id); u.style.width = Math.max(0, Math.min(100, pct || 0)) + '%'; u.className = cls; }
-function setText(id, text, cls) { const el = $(id); el.textContent = text; el.className = cls || ''; }
-function curve(vals, max, close) {
-  if (!vals.length) return '';
-  const n = vals.length, step = 60 / Math.max(1, n - 1);
-  const pts = vals.map((v, i) => (i * step).toFixed(1) + ' ' + (29 - Math.min(1, v / max) * 27).toFixed(1));
-  return 'M' + pts.join(' L') + (close ? ' L' + ((n - 1) * step).toFixed(1) + ' 30 L0 30Z' : '');
+const gb = v => (v >= 10 ? v.toFixed(0) : v.toFixed(1)).replace('.', ',');
+function stat(id, pct, html, cls) {
+  const box = $(id);
+  box.className = 'st' + (cls ? ' ' + cls : '');
+  box.querySelector('u').style.width = Math.max(0, Math.min(100, pct || 0)) + '%';
+  box.querySelector('.sv').innerHTML = html;
 }
 function renderSys(s) {
-  $('sys').classList.toggle('empty', s.cpu === null && !s.gpu && s.rx === null);
-  const c = lvl(s.cpu, 85, 95);
-  setBar('s-cpu-b', s.cpu, c); setText('s-cpu', s.cpu === null ? '–' : s.cpu + ' %', c);
+  $('sys').classList.toggle('empty', s.cpu === null && !s.gpu);
+  if (s.cpu !== null) stat('s-cpu', s.cpu, s.cpu + '<small>%</small>', lvl(s.cpu, 85, 95));
+  if (s.ram) { const p = s.ram.used / s.ram.total * 100; stat('s-ram', p, gb(s.ram.used) + '<small>/ ' + s.ram.total + ' GB</small>', lvl(p, 85, 95)); }
   if (s.gpu) {
-    const gu = lvl(s.gpu.util, 101, 101), gt = lvl(s.gpu.temp, 80, 87);
-    setBar('s-gpu-b', s.gpu.util, gt || gu); setText('s-gpu', s.gpu.util + ' % · ' + s.gpu.temp + '°', gt);
-    const vp = s.gpu.vram / s.gpu.vramTotal * 100, vc = lvl(vp, 90, 97);
-    setBar('s-vram-b', vp, vc); setText('s-vram', num(s.gpu.vram) + ' GB', vc);
-  } else { setText('s-gpu', '–'); setText('s-vram', '–'); }
-  if (s.ram) {
-    const rp = s.ram.used / s.ram.total * 100, rc = lvl(rp, 85, 95);
-    setBar('s-ram-b', rp, rc); setText('s-ram', num(s.ram.used) + ' GB', rc);
+    const t = lvl(s.gpu.temp, 80, 87);
+    stat('s-gpu', s.gpu.util, s.gpu.util + '<small>%</small>', t);
+    const em = $('s-temp'); em.textContent = s.gpu.temp + '°'; em.className = t;
+    const p = s.gpu.vram / s.gpu.vramTotal * 100;
+    stat('s-vram', p, gb(s.gpu.vram) + '<small>/ ' + s.gpu.vramTotal + ' GB</small>', lvl(p, 90, 97));
   }
-  const max = Math.max(1, ...s.hist.rx, ...s.hist.tx) * 1.1;
-  $('s-dn').setAttribute('d', curve(s.hist.rx, max, true));
-  $('s-up').setAttribute('d', curve(s.hist.tx, max, false));
-  setText('s-rx', num(s.rx)); setText('s-tx', num(s.tx));
-  setText('s-ping', s.ping === null ? 'weg' : s.ping + ' ms', s.ping === null ? 'r' : lvl(s.ping, 60, 120) || 'g');
-  setText('s-loss', s.loss + ' %', lvl(s.loss, 3, 10));
 }
-
 function listen() {
   const es = new EventSource('/api/events');
   es.onmessage = e => { contact(true); try { const d = JSON.parse(e.data); if (d.limits) { limits = d.limits; renderLimits(); } if (d.sys) renderSys(d.sys); } catch {} };

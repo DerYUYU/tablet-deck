@@ -14,12 +14,10 @@
   <div class="bar">
     <span id="conn"><span class="dot"></span><span id="conntext">verbinde …</span></span>
     <div class="sys empty" id="sys">
-      <div class="sbars"><span>CPU</span><i><u id="s-cpu-b"></u></i><span id="s-cpu"></span><span>GPU</span><i><u id="s-gpu-b"></u></i><span id="s-gpu"></span></div>
-      <div class="sbars"><span>RAM</span><i><u id="s-ram-b"></u></i><span id="s-ram"></span><span>VRAM</span><i><u id="s-vram-b"></u></i><span id="s-vram"></span></div>
-      <span class="ssep"></span>
-      <svg class="graph" viewBox="0 0 60 30" preserveAspectRatio="none"><path class="dn" id="s-dn"/><path class="up" id="s-up"/></svg>
-      <div class="leg"><span><b class="cdn">↓ <span id="s-rx">–</span></b> Mbit/s</span><span><b class="cup">↑ <span id="s-tx">–</span></b> Mbit/s</span></div>
-      <div class="leg"><span>Ping <b id="s-ping">–</b></span><span>Verlust <b id="s-loss">–</b></span></div>
+      <div class="st" id="s-cpu"><span class="sl">CPU</span><span class="sv">–</span><i><u></u></i></div>
+      <div class="st" id="s-gpu"><span class="sl">GPU<em id="s-temp"></em></span><span class="sv">–</span><i><u></u></i></div>
+      <div class="st" id="s-ram"><span class="sl">RAM</span><span class="sv">–</span><i><u></u></i></div>
+      <div class="st" id="s-vram"><span class="sl">VRAM</span><span class="sv">–</span><i><u></u></i></div>
     </div>
     <span class="clock"><span class="date" id="date"></span><span class="time" id="time"></span></span>
   </div>
