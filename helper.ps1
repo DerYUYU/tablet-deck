@@ -59,6 +59,17 @@ public static class DeckAudio {
     keybd_event(0x2C, 0, 0, UIntPtr.Zero); keybd_event(0x2C, 0, 2, UIntPtr.Zero);
     keybd_event(0x5B, 0, 3, UIntPtr.Zero);
   }
+
+  // Fenster nach vorne holen. Windows erlaubt das einem Hintergrundprozess nur direkt nach einer
+  // Tasteneingabe, deshalb vorher einmal Alt antippen.
+  [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int cmd);
+  [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+  public static bool Front(IntPtr h) {
+    if (IsIconic(h)) ShowWindow(h, 9);
+    keybd_event(0x12, 0, 0, UIntPtr.Zero); keybd_event(0x12, 0, 2, UIntPtr.Zero);
+    return SetForegroundWindow(h);
+  }
 }
 '@
 
@@ -179,6 +190,11 @@ while ($true) {
       'cam'   { CamToggle }
       'dmute' { DiscordToggle 'mute' }
       'ddeaf' { DiscordToggle 'deaf' }
+      'front' {
+        $w = Get-Process $p[1] -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
+        if (-not $w) { throw 'kein Fenster' }
+        $null = [DeckAudio]::Front($w.MainWindowHandle)
+      }
       'combo' { [DeckAudio]::Combo([byte[]]($p[1..($p.Length - 1)] | ForEach-Object { [int]$_ })) }
       default { $err = "unknown command: $($p[0])" }
     }

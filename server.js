@@ -80,8 +80,14 @@ const ACTIONS = {
   ddeaf: () => cmd('ddeaf'),
   discord: () => { launch(path.join(process.env.LOCALAPPDATA, 'Discord', 'Update.exe'), ['--processStart', 'Discord.exe']); return cmd('state'); },
   spotify: () => { launch('explorer.exe', ['spotify:']); return cmd('state'); },
-  // Tipp auf das Limits-Feld: Pane öffnen bzw. nach vorne holen (läuft Pane schon, übernimmt das offene Fenster)
-  pane: () => { launch(path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Pane', 'Pane.exe'), []); return cmd('state'); },
+  // Tipp auf das Limits-Feld: offenes Pane-Fenster nach vorne holen, sonst Pane starten
+  pane: async () => {
+    const r = await cmd('front Pane');
+    if (r.error !== 'kein Fenster') return r;
+    launch(path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Pane', 'Pane.exe'), []);
+    delete r.error;
+    return r;
+  },
 };
 
 // ---------- Tablet per adb ----------
