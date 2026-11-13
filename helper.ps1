@@ -62,6 +62,50 @@ public static class DeckAudio {
 }
 '@
 
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+$UIA = [System.Windows.Automation.AutomationElement]
+function DiscordWindows {
+  $ids = @((Get-Process Discord -ErrorAction SilentlyContinue).Id)
+  if (-not $ids) { return @() }
+  $UIA::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children, [System.Windows.Automation.Condition]::TrueCondition) |
+    Where-Object { $ids -contains $_.Current.ProcessId }
+}
+# Discord (Chromium) gibt seine Bedienelemente erst nach der ersten Abfrage frei, deshalb einmal vorab anfragen.
+function WarmUp { foreach ($w in DiscordWindows) { $null = $w.FindFirst([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition) } }
+# Bestaetigt das Fenster "Bereit fuer den Videochat?" per Klick auf "Kamera anschalten", ohne Fokus oder Tastendruck.
+# Achtung: Der Kameraknopf im Sprachfeld heisst ebenfalls "Kamera anschalten". Deshalb nur innerhalb des
+# Vorschau-Fensters suchen: Ausgangspunkt ist dessen Kontrollkaestchen "Immer Videovorschau anzeigen",
+# von dort aufwaerts bis zum ersten Vorfahren, der den Knopf enthaelt.
+function CamConfirm([int]$ms) {
+  $T = [System.Windows.Automation.TreeScope]::Descendants
+  $btnType = New-Object System.Windows.Automation.PropertyCondition($UIA::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)
+  $walker = [System.Windows.Automation.TreeWalker]::RawViewWalker
+  $sw = [Diagnostics.Stopwatch]::StartNew()
+  while ($sw.ElapsedMilliseconds -lt $ms) {
+    foreach ($w in DiscordWindows) {
+      $all = $w.FindAll($T, [System.Windows.Automation.Condition]::TrueCondition)
+      $anchor = $null
+      foreach ($e in $all) { if ($e.Current.Name -match 'Videovorschau|Always preview video') { $anchor = $e; break } }
+      if (-not $anchor) { continue }
+      $node = $anchor
+      # hoechstens 4 Ebenen hoch: Knopf und Kaestchen stehen im Fenster direkt beieinander,
+      # weiter oben laege irgendwann die ganze App samt Sprachfeld-Knopf
+      for ($i = 0; $i -lt 4 -and $node; $i++) {
+        $node = $walker.GetParent($node)
+        if (-not $node) { break }
+        foreach ($n in 'Kamera anschalten', 'Turn On Camera') {
+          $c = New-Object System.Windows.Automation.AndCondition($btnType, (New-Object System.Windows.Automation.PropertyCondition($UIA::NameProperty, $n)))
+          $b = $node.FindFirst($T, $c)
+          if ($b) { $b.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); return $true }
+        }
+      }
+    }
+    Start-Sleep -Milliseconds 150
+  }
+  return $false
+}
+try { WarmUp } catch {}
+
 function State {
   $s = @{ vol = -1; muted = $false; mic = $null }
   try { $s.vol = [int][math]::Round([DeckAudio]::GetVol() * 100); $s.muted = [DeckAudio]::GetMute(0) } catch {}
@@ -83,6 +127,7 @@ while ($true) {
       'mic'   { [DeckAudio]::SetMute(1, -not [DeckAudio]::GetMute(1)) }
       'key'   { [DeckAudio]::Key([byte][int]$p[1]) }
       'shot'  { [DeckAudio]::WinPrint() }
+      'camconfirm' { WarmUp; $null = CamConfirm 3000 }
       'combo' { [DeckAudio]::Combo([byte[]]($p[1..($p.Length - 1)] | ForEach-Object { [int]$_ })) }
       default { $err = "unknown command: $($p[0])" }
     }
