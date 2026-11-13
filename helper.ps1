@@ -50,6 +50,10 @@ public static class DeckAudio {
 
   [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
   public static void Key(byte vk) { keybd_event(vk, 0, 1, UIntPtr.Zero); keybd_event(vk, 0, 3, UIntPtr.Zero); }
+  public static void Combo(byte[] vks) {
+    foreach (var vk in vks) keybd_event(vk, 0, 0, UIntPtr.Zero);
+    for (int i = vks.Length - 1; i >= 0; i--) keybd_event(vks[i], 0, 2, UIntPtr.Zero);
+  }
   public static void WinPrint() {
     keybd_event(0x5B, 0, 1, UIntPtr.Zero);
     keybd_event(0x2C, 0, 0, UIntPtr.Zero); keybd_event(0x2C, 0, 2, UIntPtr.Zero);
@@ -79,6 +83,7 @@ while ($true) {
       'mic'   { [DeckAudio]::SetMute(1, -not [DeckAudio]::GetMute(1)) }
       'key'   { [DeckAudio]::Key([byte][int]$p[1]) }
       'shot'  { [DeckAudio]::WinPrint() }
+      'combo' { [DeckAudio]::Combo([byte[]]($p[1..($p.Length - 1)] | ForEach-Object { [int]$_ })) }
       default { $err = "unknown command: $($p[0])" }
     }
   } catch { $err = $_.Exception.Message }

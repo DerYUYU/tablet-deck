@@ -72,6 +72,8 @@ const ACTIONS = {
   play: () => cmd('key ' + VK.play),
   next: () => cmd('key ' + VK.next),
   shot: () => cmd('shot'),
+  // Discord-Tastenbelegung „Kamera umschalten“ = Strg+Alt+Umschalt+C (in Discord einmal so festlegen)
+  cam: () => cmd('combo 17 18 16 67'),
   discord: () => { launch(path.join(process.env.LOCALAPPDATA, 'Discord', 'Update.exe'), ['--processStart', 'Discord.exe']); return cmd('state'); },
   spotify: () => { launch('explorer.exe', ['spotify:']); return cmd('state'); },
 };

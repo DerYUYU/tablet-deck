@@ -12,14 +12,15 @@ const I = {
   next: '<svg viewBox="0 0 24 24"><path d="M18 5v14M5 5l10 7-10 7z"/></svg>',
   discord: '<svg viewBox="0 0 24 24"><path d="M4 14.5V12a8 8 0 0 1 16 0v2.5"/><rect x="3" y="14" width="4.5" height="6.5" rx="1.6"/><rect x="16.5" y="14" width="4.5" height="6.5" rx="1.6"/></svg>',
   spotify: '<svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>',
+  cam: '<svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="13" height="12" rx="2.5"/><path d="M15.5 10.5 21 7v10l-5.5-3.5"/></svg>',
   shot: '<svg viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><circle cx="12" cy="12" r="3.2"/></svg>'
 };
 // Reihenfolge = Raster 5 x 2, links oben nach rechts unten
 const KEYS = [
   ['mic', 'Mikro'], ['mute', 'Ton aus'], ['down', 'Leiser'], ['up', 'Lauter'], ['discord', 'Discord'],
-  ['prev', 'Zurück'], ['play', 'Play/Pause'], ['next', 'Weiter'], ['spotify', 'Spotify'], ['shot', 'Screenshot']
+  ['prev', 'Zurück'], ['play', 'Play/Pause'], ['next', 'Weiter'], ['spotify', 'Spotify'], ['cam', 'Cam']
 ];
-const TOAST = { prev: 'Vorheriger Titel', next: 'Nächster Titel', play: 'Play/Pause', discord: 'Discord wird geöffnet', spotify: 'Spotify wird geöffnet', shot: 'Screenshot gespeichert' };
+const TOAST = { prev: 'Vorheriger Titel', next: 'Nächster Titel', play: 'Play/Pause', discord: 'Discord wird geöffnet', spotify: 'Spotify wird geöffnet', shot: 'Screenshot gespeichert', cam: 'Discord-Kamera an/aus' };
 
 const $ = id => document.getElementById(id);
 $('grid').innerHTML = KEYS.map(([a, l]) => '<div class="key" data-a="' + a + '">' + I[a] + '<span class="lbl">' + l + '</span></div>').join('');
