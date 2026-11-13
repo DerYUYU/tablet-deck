@@ -98,7 +98,14 @@ $DISCORD = @{
   deaf = @{ on = @('Ein- und Ausgabe aktivieren', 'Undeafen'); off = @('Ein- und Ausgabe deaktivieren', 'Deafen') }
 }
 foreach ($k in @($DISCORD.Keys)) { $d = $DISCORD[$k]; $d.cond = New-Object System.Windows.Automation.AndCondition($BTN, (AnyName ($d.on + $d.off))) }
-function DiscordButton($k) { $w = DiscordWindow; if (-not $w) { return $null }; return $w.FindFirst($DESC, $DISCORD[$k].cond) }
+# Es gibt die Knoepfe zweimal (Anrufleiste und unten links neben dem Profilbild).
+# Genommen wird der unten links: kleinste x-Position, bei Gleichstand der unterste.
+function DiscordButton($k) {
+  $w = DiscordWindow; if (-not $w) { return $null }
+  $all = @($w.FindAll($DESC, $DISCORD[$k].cond))
+  if ($all.Count -le 1) { return $all | Select-Object -First 1 }
+  return $all | Sort-Object { $_.Current.BoundingRectangle.Left }, { -$_.Current.BoundingRectangle.Top } | Select-Object -First 1
+}
 function DiscordState($k) { $b = DiscordButton $k; if (-not $b) { return $null }; return [bool]($DISCORD[$k].on -contains $b.Current.Name) }
 function DiscordToggle($k) {
   $b = DiscordButton $k
