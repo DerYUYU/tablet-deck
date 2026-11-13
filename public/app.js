@@ -19,7 +19,7 @@ const KEYS = [
   ['dmute', 'Mute'], ['ddeaf', 'Full Mute'], ['cam', 'Cam'], ['discord', 'Discord'], ['spotify', 'Spotify'],
   ['limits'], ['prev', 'Zurück'], ['play', 'Play/Pause'], ['next', 'Weiter']
 ];
-const TOAST = { prev: 'Vorheriger Titel', next: 'Nächster Titel', play: 'Play/Pause', discord: 'Discord wird geöffnet', spotify: 'Spotify wird geöffnet' };
+const TOAST = { prev: 'Vorheriger Titel', next: 'Nächster Titel', play: 'Play/Pause', discord: 'Discord wird geöffnet', spotify: 'Spotify wird geöffnet', pane: 'Pane wird geöffnet' };
 
 const $ = id => document.getElementById(id);
 const limitRows = '<div class="lrow" data-k="five_hour"><span class="ln">5h</span><i><b></b></i><span class="lp">–</span><span class="lr"></span></div>' +
@@ -105,8 +105,7 @@ listen();
 
 // ---------- Tasten ----------
 document.querySelectorAll('.key').forEach(key => {
-  const a = key.dataset.a;
-  if (a === 'limits') return;   // nur Anzeige
+  const a = key.dataset.a === 'limits' ? 'pane' : key.dataset.a;   // Limits-Feld öffnet Pane
   key.addEventListener('pointerdown', async e => {
     if (asleep) return;   // erster Tipper weckt nur
     e.preventDefault();
