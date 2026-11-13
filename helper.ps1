@@ -92,55 +92,27 @@ function DiscordWindow {
 function CamButton { $w = DiscordWindow; if (-not $w) { return $null }; return $w.FindFirst($DESC, $CAM) }
 function CamState { $b = CamButton; if (-not $b) { return $null }; return [bool]($CAM_ON_NAMES -contains $b.Current.Name) }
 
-# Stummschalten und Ein-/Ausgabe deaktivieren (Full Mute) im Sprachfeld; Name zeigt den Zustand
-$DISCORD = @{
-  mute = @{ on = @('Stummschaltung aufheben', 'Unmute'); off = @('Stummschalten', 'Mute') }
-  deaf = @{ on = @('Ein- und Ausgabe aktivieren', 'Undeafen'); off = @('Ein- und Ausgabe deaktivieren', 'Deafen') }
+# Mute und Full Mute unten links neben dem Profilbild. Dort sind es Umschalter (TogglePattern),
+# die Namen bleiben in beiden Zustaenden gleich. Die gleichnamigen Knoepfe in der Anrufleiste
+# sind normale Knoepfe ohne TogglePattern und fallen dadurch heraus.
+$TOGGLE = [System.Windows.Automation.TogglePattern]::Pattern
+$ISTOGGLE = Cond $UIA::IsTogglePatternAvailableProperty $true
+$PANEL = @{
+  mute = New-Object System.Windows.Automation.AndCondition((AnyName @('Stummschalten', 'Mute')), $ISTOGGLE)
+  deaf = New-Object System.Windows.Automation.AndCondition((AnyName @('Ein- und Ausgabe deaktivieren', 'Deafen')), $ISTOGGLE)
 }
-foreach ($k in @($DISCORD.Keys)) { $d = $DISCORD[$k]; $d.cond = New-Object System.Windows.Automation.AndCondition($BTN, (AnyName ($d.on + $d.off))) }
-# Es gibt die Knoepfe zweimal (Anrufleiste und unten links neben dem Profilbild).
-# Genommen wird der unten links: kleinste x-Position, bei Gleichstand der unterste.
 function DiscordButton($k) {
   $w = DiscordWindow; if (-not $w) { return $null }
-  $all = @($w.FindAll($DESC, $DISCORD[$k].cond))
-  if ($all.Count -le 1) { return $all | Select-Object -First 1 }
-  return $all | Sort-Object { $_.Current.BoundingRectangle.Left }, { -$_.Current.BoundingRectangle.Top } | Select-Object -First 1
+  return $w.FindFirst($DESC, $PANEL[$k])
 }
-function DiscordState($k) { $b = DiscordButton $k; if (-not $b) { return $null }; return [bool]($DISCORD[$k].on -contains $b.Current.Name) }
+function DiscordState($k) {
+  $b = DiscordButton $k; if (-not $b) { return $null }
+  return [bool]($b.GetCurrentPattern($TOGGLE).Current.ToggleState -eq [System.Windows.Automation.ToggleState]::On)
+}
 function DiscordToggle($k) {
   $b = DiscordButton $k
   if (-not $b) { throw 'Discord-Knopf nicht gefunden (Discord-Fenster offen?)' }
-  $b.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-}
-
-# Bestaetigt das Vorschau-Fenster. Der Sprachfeld-Knopf heisst ebenfalls "Kamera anschalten",
-# deshalb nur hoechstens 4 Ebenen ueber dem Kontrollkaestchen des Fensters suchen.
-function CamConfirm([int]$ms) {
-  $walker = [System.Windows.Automation.TreeWalker]::RawViewWalker
-  $sw = [Diagnostics.Stopwatch]::StartNew()
-  while ($sw.ElapsedMilliseconds -lt $ms) {
-    $w = DiscordWindow
-    if ($w) {
-      $anchor = $w.FindFirst($DESC, $PREVIEW)
-      $node = $anchor
-      for ($i = 0; $i -lt 4 -and $node; $i++) {
-        $node = $walker.GetParent($node)
-        if (-not $node) { break }
-        $b = $node.FindFirst($DESC, $CONFIRM)
-        if ($b) { $b.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); return $true }
-      }
-    }
-    Start-Sleep -Milliseconds 30
-  }
-  return $false
-}
-# Kamera direkt ueber den Knopf im Sprachfeld; ohne Discord-Fenster ueber die Tastenbelegung Strg+Alt+Umschalt+C
-function CamToggle {
-  $b = CamButton
-  if (-not $b) { [DeckAudio]::Combo([byte[]](17, 18, 16, 67)); $null = CamConfirm 3000; return }
-  $turnOn = $CAM_OFF_NAMES -contains $b.Current.Name
-  $b.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-  if ($turnOn) { $null = CamConfirm 2000 }
+  $b.GetCurrentPattern($TOGGLE).Toggle()
 }
 try { $null = DiscordWindow } catch {}
 
