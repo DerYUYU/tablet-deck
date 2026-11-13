@@ -201,10 +201,25 @@ function sampleGpu() {
       sys.gpu = util >= 0 ? { util, temp, vram: +(used / 1024).toFixed(1), vramTotal: Math.round(total / 1024) } : null;
     });
 }
+// Spotify: was gerade läuft, aus media.ps1 (eine Zeile pro Sekunde, Cover als cover.png daneben)
+const COVER = path.join(ROOT, 'cover.png');
+let media = { on: false };
+function startMedia() {
+  const c = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(ROOT, 'media.ps1'), '-ParentPid', String(process.pid)], { windowsHide: true });
+  let b = '';
+  c.stdout.on('data', d => {
+    b += d.toString('utf8');
+    let i;
+    while ((i = b.indexOf('\n')) >= 0) { const l = b.slice(0, i).trim(); b = b.slice(i + 1); try { if (l) media = JSON.parse(l); } catch {} }
+  });
+  c.stderr.on('data', d => log('media stderr: ' + d.toString().trim()));
+  c.on('exit', () => { media = { on: false }; setTimeout(startMedia, 3000); });
+}
 function watchSys() {
+  startMedia();
   setInterval(() => {
     sampleCpu(); sampleGpu();
-    const msg = 'data: ' + JSON.stringify({ sys }) + '\n\n';
+    const msg = 'data: ' + JSON.stringify({ sys, media }) + '\n\n';
     for (const res of clients) res.write(msg);
   }, 1000);
 }
@@ -224,6 +239,7 @@ const server = http.createServer(async (req, res) => {
   try {
     if (url.pathname === '/api/state' && req.method === 'GET') return send(res, 200, await cmd('state'));
     if (url.pathname === '/api/ping') return send(res, 200, { ok: true });
+    if (url.pathname === '/api/cover') return fs.readFile(COVER, (err, data) => err ? send(res, 404, { error: 'kein Cover' }) : send(res, 200, data, 'image/png'));
     if (url.pathname === '/api/events' && req.method === 'GET') {
       // Server-Sent Events: Limits sofort bei jeder Änderung, dazu ein Lebenszeichen alle 5 s
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' });

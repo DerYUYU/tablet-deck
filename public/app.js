@@ -122,9 +122,23 @@ function renderSys(s) {
     const em = $('s-temp'); em.textContent = s.gpu.temp + '°'; em.className = t;
   }
 }
+// ---------- Spotify oben rechts ----------
+const mmss = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+let coverKey = null;
+function renderMedia(m) {
+  const np = $('np');
+  np.classList.toggle('off', !m.on);
+  if (!m.on) return;
+  np.classList.toggle('paused', !m.playing);
+  np.classList.toggle('nocover', !m.cover);
+  if (m.cover && m.key !== coverKey) { coverKey = m.key; $('np-cover').src = '/api/cover?k=' + encodeURIComponent(m.key); }
+  $('np-title').textContent = m.title;
+  $('np-sub').textContent = (m.artist ? m.artist + ' · ' : '') + (m.dur > 0 ? mmss(m.pos) + ' / ' + mmss(m.dur) : '') + (m.playing ? '' : ' · Pause');
+}
+
 function listen() {
   const es = new EventSource('/api/events');
-  es.onmessage = e => { contact(true); try { const d = JSON.parse(e.data); if (d.limits) { limits = d.limits; renderLimits(); } if (d.sys) renderSys(d.sys); } catch {} };
+  es.onmessage = e => { contact(true); try { const d = JSON.parse(e.data); if (d.limits) { limits = d.limits; renderLimits(); } if (d.sys) renderSys(d.sys); if (d.media) renderMedia(d.media); } catch {} };
   es.onopen = () => contact(true);
   // Lebenszeichen kommen als Kommentar und lösen kein Ereignis aus; die Abfrage unten hält die Verbindung im Blick
 }

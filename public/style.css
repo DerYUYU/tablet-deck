@@ -11,7 +11,18 @@ body { font-family: "Segoe UI", Roboto, system-ui, sans-serif; color: #e7e9ee; u
 .clock { margin-left: auto; display: flex; align-items: baseline; gap: 1.2vw; }
 .bar { white-space: nowrap; } #conn, .clock { flex: none; }
 /* PC-Werte zwischen Verbindung und Uhr: vier ruhige Blöcke mit Name, Zahl und schmalem Balken */
-.sys { flex: 1; display: flex; align-items: center; justify-content: center; gap: 3.2vw; min-width: 0; font-variant-numeric: tabular-nums; }
+.sys { flex: none; display: flex; align-items: center; gap: 3vw; margin-left: 1vw; font-variant-numeric: tabular-nums; }
+/* Spotify oben rechts: Cover des laufenden Lieds, Titel, Interpret und Zeit */
+.np { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: flex-end; gap: 1.1vw; }
+.np.off { visibility: hidden; }
+.np img { width: 3vw; height: 3vw; border-radius: .45vw; object-fit: cover; background: #1a1c21; flex: none; }
+.np.nocover img { visibility: hidden; }
+.np-t { display: flex; flex-direction: column; gap: .35vw; min-width: 0; max-width: 18vw; line-height: 1.1; }
+.np-t span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#np-title { font-size: 1.35vw; color: #e7e9ee; }
+#np-sub { font-size: 1.1vw; color: #6f7483; font-variant-numeric: tabular-nums; }
+.np.paused img { opacity: .45; } .np.paused #np-title { color: #8b90a0; }
+.vsep { width: 1px; height: 3vw; background: #2c2f37; flex: none; }
 .sys.empty { visibility: hidden; }
 .st { width: 10vw; display: grid; grid-template-columns: 1fr auto; align-items: baseline; row-gap: .55vw; }
 .st .sl { font-size: 1.1vw; color: #6f7483; letter-spacing: .08em; }
