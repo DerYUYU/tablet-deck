@@ -27,5 +27,30 @@ body { font-family: "Segoe UI", Roboto, system-ui, sans-serif; color: #e7e9ee; u
 .key.fail { border-color: #5a2226; }
 .toast { position: fixed; left: 50%; bottom: 1.6vw; transform: translate(-50%, 1vw); opacity: 0; transition: .2s; font-size: 1.5vw; padding: .7vw 2vw; border-radius: 3vw; pointer-events: none; background: #e7e9ee; color: #0e0f12; }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
+/* Limits-Taste, doppelt breit */
+.key.limits { grid-column: span 2; align-items: stretch; justify-content: center; gap: 1.6vw; padding: 0 2.6vw; }
+.lhead { font-size: 1.4vw; color: #6f7483; letter-spacing: .02em; }
+.lrow { display: grid; grid-template-columns: 7vw 1fr 6vw; grid-template-rows: auto auto; column-gap: 1.4vw; align-items: center; }
+.lrow .ln { font-size: 1.8vw; color: #c3c7d1; }
+.lrow i { display: block; height: .9vw; border-radius: 1vw; overflow: hidden; background: #262931; }
+.lrow i b { display: block; height: 100%; width: 0; background: #e7e9ee; transition: width .3s; }
+.lrow .lp { font-size: 2.2vw; text-align: right; color: #e7e9ee; font-variant-numeric: tabular-nums; }
+.lrow .lr { grid-column: 2 / 4; font-size: 1.2vw; color: #6f7483; margin-top: .3vw; }
+.lrow.warn i b { background: #ffb02b; } .lrow.warn .lp { color: #ffb02b; }
+.lrow.crit i b { background: #ff5a5f; } .lrow.crit .lp { color: #ff5a5f; }
+
+/* Schlafmodus: schwarz, unten mittig eine leise Limits-Anzeige */
 .sleep { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity .6s; }
 body.sleeping .sleep { opacity: 1; pointer-events: auto; }
+.sleepinfo { position: absolute; left: 50%; bottom: 4vw; transform: translateX(-50%); width: 34vw; display: flex; flex-direction: column; gap: 1.2vw; }
+.sleepinfo .lrow { grid-template-columns: 6vw 1fr 5vw; }
+.sleepinfo .ln, .sleepinfo .lp { color: #5b616d; font-size: 1.5vw; }
+.sleepinfo .lr { display: none; }
+.sleepinfo i { height: .5vw; background: #1b1d22; }
+.sleepinfo i b, .sleepinfo .warn i b, .sleepinfo .crit i b { background: #5b616d; }
+.sleepinfo .warn .lp { color: #8a6a2a; } .sleepinfo .warn i b { background: #8a6a2a; }
+.sleepinfo .crit .lp { color: #8a3a3c; } .sleepinfo .crit i b { background: #8a3a3c; }
+
+/* PC aus oder getrennt: komplett schwarz, nichts anzeigen */
+.offline-cover { position: fixed; inset: 0; background: #000; display: none; z-index: 10; }
+body.offline .offline-cover { display: block; }

@@ -1,12 +1,10 @@
 'use strict';
+const SLEEP_ENABLED = false; // Schlafmodus vorerst aus (Yilcay, 13.11.); true schaltet ihn wieder ein
 const SLEEP_AFTER = 30000;   // ms ohne Berührung bis schwarz
-const POLL = 2000;           // Lautstärke und Mikro abfragen, solange wach
+const POLL = 2000;           // Discord- und Audio-Zustand abfragen, solange wach
+const OFFLINE_AFTER = 3000;  // so lange ohne Verbindung, dann komplett schwarz (PC aus)
 
 const I = {
-  mic: '<svg viewBox="0 0 24 24"><rect x="9" y="2.5" width="6" height="11.5" rx="3"/><path d="M5 10.5a7 7 0 0 0 14 0M12 17.5v3.5M8.5 21h7"/><path class="slash" d="M3.5 3.5l17 17"/></svg>',
-  mute: '<svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>',
-  down: '<svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 12h5"/></svg>',
-  up: '<svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 12h5M18 9.5v5"/></svg>',
   prev: '<svg viewBox="0 0 24 24"><path d="M6 5v14M19 5 9 12l10 7z"/></svg>',
   play: '<svg viewBox="0 0 24 24"><path d="M4 5.5l8 6.5-8 6.5z"/><path d="M16 6v12M20.5 6v12"/></svg>',
   next: '<svg viewBox="0 0 24 24"><path d="M18 5v14M5 5l10 7-10 7z"/></svg>',
@@ -14,25 +12,35 @@ const I = {
   spotify: '<svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>',
   dmute: '<svg viewBox="0 0 24 24"><rect x="9" y="2.5" width="6" height="11.5" rx="3"/><path d="M5 10.5a7 7 0 0 0 14 0M12 17.5v3.5M8.5 21h7"/><path class="slash" d="M3.5 3.5l17 17"/></svg>',
   ddeaf: '<svg viewBox="0 0 24 24"><path d="M4 14.5V12a8 8 0 0 1 16 0v2.5"/><rect x="3" y="14" width="4.5" height="6.5" rx="1.6"/><rect x="16.5" y="14" width="4.5" height="6.5" rx="1.6"/><path class="slash" d="M3.5 3.5l17 17"/></svg>',
-  cam: '<svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="13" height="12" rx="2.5"/><path d="M15.5 10.5 21 7v10l-5.5-3.5"/></svg>',
-  shot: '<svg viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><circle cx="12" cy="12" r="3.2"/></svg>'
+  cam: '<svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="13" height="12" rx="2.5"/><path d="M15.5 10.5 21 7v10l-5.5-3.5"/></svg>'
 };
-// Reihenfolge = Raster 5 x 2, links oben nach rechts unten
-// Obere Reihe: was Yilcay braucht. Untere Reihe: Platzhalter, bis etwas Besseres einfällt.
+// Raster 5 x 2, links oben nach rechts unten. Die Limits-Taste ist doppelt breit (ersetzt Leiser und Lauter).
 const KEYS = [
   ['dmute', 'Mute'], ['ddeaf', 'Full Mute'], ['cam', 'Cam'], ['discord', 'Discord'], ['spotify', 'Spotify'],
-  ['down', 'Leiser'], ['up', 'Lauter'], ['prev', 'Zurück'], ['play', 'Play/Pause'], ['next', 'Weiter']
+  ['limits'], ['prev', 'Zurück'], ['play', 'Play/Pause'], ['next', 'Weiter']
 ];
-const TOAST = { prev: 'Vorheriger Titel', next: 'Nächster Titel', play: 'Play/Pause', discord: 'Discord wird geöffnet', spotify: 'Spotify wird geöffnet', shot: 'Screenshot gespeichert' };
+const TOAST = { prev: 'Vorheriger Titel', next: 'Nächster Titel', play: 'Play/Pause', discord: 'Discord wird geöffnet', spotify: 'Spotify wird geöffnet' };
 
 const $ = id => document.getElementById(id);
-$('grid').innerHTML = KEYS.map(([a, l]) => '<div class="key" data-a="' + a + '">' + I[a] + '<span class="lbl">' + l + '</span></div>').join('');
+const limitRows = '<div class="lrow" data-k="five_hour"><span class="ln">5h</span><i><b></b></i><span class="lp">–</span><span class="lr"></span></div>' +
+                  '<div class="lrow" data-k="seven_day"><span class="ln">Woche</span><i><b></b></i><span class="lp">–</span><span class="lr"></span></div>';
+$('grid').innerHTML = KEYS.map(([a, l]) => a === 'limits'
+  ? '<div class="key limits" data-a="limits"><div class="lhead">Claude-Limits <span id="lage"></span></div>' + limitRows + '</div>'
+  : '<div class="key" data-a="' + a + '">' + I[a] + '<span class="lbl">' + l + '</span></div>').join('');
+$('sleepinfo').innerHTML = limitRows;
 
 let toastTimer;
 function say(s) {
   const t = $('toast'); t.textContent = s; t.classList.add('show');
   clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 1100);
 }
+
+// ---------- Verbindung (PC aus -> schwarz) ----------
+let lastContact = Date.now();
+function contact(ok) {
+  if (ok) { lastContact = Date.now(); document.body.classList.remove('offline'); }
+}
+setInterval(() => { if (Date.now() - lastContact > OFFLINE_AFTER) document.body.classList.add('offline'); }, 500);
 
 function show(st, ms) {
   const conn = $('conn');
@@ -56,13 +64,49 @@ async function call(method, url) {
   try {
     const r = await fetch(url, { method, cache: 'no-store' });
     const st = await r.json();
+    contact(true);
     return { st, ms: Math.round(performance.now() - t0), ok: r.ok };
   } catch { return { st: null }; }
 }
 
+// ---------- Claude-Limits (sofort per Server-Sent Events) ----------
+let limits = null;
+function untilReset(iso) {
+  if (!iso) return '';
+  const ms = Date.parse(iso) - Date.now();
+  if (!(ms > 0)) return 'Reset gleich';
+  const min = Math.floor(ms / 60000), d = Math.floor(min / 1440), h = Math.floor(min % 1440 / 60), m = min % 60;
+  return 'Reset in ' + (d > 0 ? d + ' T ' + h + ' h' : h > 0 ? h + ' h ' + m + ' min' : m + ' min');
+}
+function ago(ms) {
+  const s = Math.floor(ms / 1000);
+  return s < 60 ? 'vor ' + s + ' s' : s < 3600 ? 'vor ' + Math.floor(s / 60) + ' min' : 'vor ' + Math.floor(s / 3600) + ' h';
+}
+function renderLimits() {
+  if (!limits) return;
+  document.querySelectorAll('.lrow').forEach(row => {
+    const l = limits[row.dataset.k];
+    row.classList.toggle('warn', !!l && l.pct >= 80 && l.pct < 95);
+    row.classList.toggle('crit', !!l && l.pct >= 95);
+    row.querySelector('b').style.width = (l ? Math.min(100, l.pct) : 0) + '%';
+    row.querySelector('.lp').textContent = l ? l.pct + ' %' : '–';
+    row.querySelector('.lr').textContent = l ? untilReset(l.resetsAt) : '';
+  });
+  $('lage').textContent = limits.at ? '· ' + ago(Date.now() - limits.at) : '';
+}
+setInterval(renderLimits, 1000);
+function listen() {
+  const es = new EventSource('/api/events');
+  es.onmessage = e => { contact(true); try { const d = JSON.parse(e.data); if (d.limits) { limits = d.limits; renderLimits(); } } catch {} };
+  es.onopen = () => contact(true);
+  // Lebenszeichen kommen als Kommentar und lösen kein Ereignis aus; die Abfrage unten hält die Verbindung im Blick
+}
+listen();
+
 // ---------- Tasten ----------
 document.querySelectorAll('.key').forEach(key => {
   const a = key.dataset.a;
+  if (a === 'limits') return;   // nur Anzeige
   key.addEventListener('pointerdown', async e => {
     if (asleep) return;   // erster Tipper weckt nur
     e.preventDefault();
@@ -96,7 +140,7 @@ document.addEventListener('pointerdown', () => {
   }
   if (asleep) wake();
 }, true);
-setInterval(() => { if (!asleep && Date.now() - lastTouch > SLEEP_AFTER) sleep(); }, 1000);
+setInterval(() => { if (SLEEP_ENABLED && !asleep && Date.now() - lastTouch > SLEEP_AFTER) sleep(); }, 1000);
 // Verlässt man das Deck (andere App), Licht sofort wieder an
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { if (asleep) wake(); }
@@ -104,8 +148,10 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ---------- Zustand abfragen ----------
+// Wach: Discord und Audio alle 2 s. Dazu immer ein leichtes Lebenszeichen pro Sekunde, damit „PC aus“ schnell erkannt wird.
 async function poll() { const r = await call('GET', '/api/state'); show(r.st, r.ms); }
 setInterval(() => { if (!asleep) poll(); }, POLL);
+setInterval(() => call('GET', '/api/ping'), 1000);
 poll();
 call('POST', '/api/screen/on');
 

@@ -93,8 +93,9 @@ async function watchTablet() {
   if (ok && !tabletConnected) {
     tabletConnected = true;
     log('Tablet verbunden, Tunnel steht');
-    // Bildschirm bleibt am Kabel an (Schlafmodus macht das Deck), Querformat, feste Helligkeit
-    await adb(['shell', 'settings put global stay_on_while_plugged_in 3; settings put system accelerometer_rotation 0; settings put system user_rotation 1; settings put system screen_brightness_mode 0; settings put system screen_brightness ' + BRIGHT_ON]);
+    // Bildschirm bleibt am Kabel an (Schlafmodus macht das Deck), Querformat, feste Helligkeit.
+    // Ohne Strom (PC aus) geht er nach 15 s ganz aus. Beim Verbinden einmal wecken.
+    await adb(['shell', 'settings put global stay_on_while_plugged_in 3; settings put system screen_off_timeout 15000; settings put system accelerometer_rotation 0; settings put system user_rotation 1; settings put system screen_brightness_mode 0; settings put system screen_brightness ' + BRIGHT_ON + '; input keyevent KEYCODE_WAKEUP']);
     // application_id sorgt dafür, dass Chrome immer denselben Tab nimmt statt neue zu öffnen
     await adb(['shell', 'am start -a android.intent.action.VIEW -d http://localhost:' + PORT + '/ -e com.android.browser.application_id deck com.android.chrome']);
   } else if (!ok && tabletConnected) {
@@ -113,6 +114,47 @@ function screen(on) {
   return adb(['shell', 'settings put system screen_brightness ' + (on ? BRIGHT_ON : BRIGHT_OFF)]);
 }
 
+// ---------- Claude-Limits ----------
+// Zwei Quellen, die neueste gewinnt: limits-live.json schreibt jede Claude-Sitzung (Mod limit-cockpit)
+// sofort nach einer Antwort, usage-live.json der Hintergrund-Helfer usage-live alle 20 s.
+const CLAUDE_DIR = path.join(process.env.USERPROFILE || '', '.claude');
+const LIMIT_FILES = ['limits-live.json', 'usage-live.json'];
+let limits = { at: 0, five_hour: null, seven_day: null };
+function readLimits() {
+  let best = null;
+  for (const f of LIMIT_FILES) {
+    try {
+      const d = JSON.parse(fs.readFileSync(path.join(CLAUDE_DIR, f), 'utf8'));
+      if (typeof d.updatedAt === 'number' && Array.isArray(d.limits) && (!best || d.updatedAt > best.updatedAt)) best = d;
+    } catch {}
+  }
+  if (!best || best.updatedAt <= limits.at) return false;
+  const next = { at: best.updatedAt, five_hour: limits.five_hour, seven_day: limits.seven_day };
+  for (const l of best.limits) {
+    if ((l.kind === 'five_hour' || l.kind === 'seven_day') && typeof l.percentUsed === 'number')
+      next[l.kind] = { pct: Math.round(l.percentUsed), resetsAt: l.resetsAt || null };
+  }
+  limits = next;
+  return true;
+}
+const clients = new Set();
+function broadcast() {
+  const msg = 'data: ' + JSON.stringify({ limits }) + '\n\n';
+  for (const res of clients) res.write(msg);
+}
+let limitTimer;
+function watchLimits() {
+  readLimits();
+  try {
+    fs.watch(CLAUDE_DIR, (ev, name) => {
+      if (!name || !LIMIT_FILES.includes(String(name))) return;
+      clearTimeout(limitTimer);
+      limitTimer = setTimeout(() => { if (readLimits()) broadcast(); }, 30);
+    });
+  } catch (e) { log('fs.watch fehlgeschlagen: ' + e.message); }
+  setInterval(() => { if (readLimits()) broadcast(); }, 5000);   // Rückfall, falls ein Ereignis verloren geht
+}
+
 // ---------- HTTP ----------
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml' };
@@ -127,6 +169,16 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   try {
     if (url.pathname === '/api/state' && req.method === 'GET') return send(res, 200, await cmd('state'));
+    if (url.pathname === '/api/ping') return send(res, 200, { ok: true });
+    if (url.pathname === '/api/events' && req.method === 'GET') {
+      // Server-Sent Events: Limits sofort bei jeder Änderung, dazu ein Lebenszeichen alle 5 s
+      res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' });
+      res.write('retry: 1000\n\ndata: ' + JSON.stringify({ limits }) + '\n\n');
+      clients.add(res);
+      const ping = setInterval(() => res.write(': ping\n\n'), 5000);
+      req.on('close', () => { clearInterval(ping); clients.delete(res); });
+      return;
+    }
     let m = url.pathname.match(/^\/api\/action\/([a-z]+)$/);
     if (m && req.method === 'POST') {
       const fn = ACTIONS[m[1]];
@@ -150,6 +202,7 @@ server.on('error', e => { log('Server-Fehler: ' + e.message); process.exit(1); }
 server.listen(PORT, HOST, () => {
   log('Deck läuft auf http://' + HOST + ':' + PORT);
   startHelper();
+  watchLimits();
   watchTablet();
   setInterval(watchTablet, 5000);
 });
