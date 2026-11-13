@@ -1,0 +1,149 @@
+// Deck: Stream-Deck-Ersatz fürs Tablet. Nur localhost, das Tablet kommt per
+// `adb reverse` durchs USB-Kabel. Keine Abhängigkeiten außer Node.
+'use strict';
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const { spawn, execFile } = require('child_process');
+
+const PORT = 8765;
+const HOST = '127.0.0.1';
+const ROOT = __dirname;
+const PUB = path.join(ROOT, 'public');
+const LOG = path.join(ROOT, 'deck.log');
+const ADB = process.env.DECK_ADB || path.join(process.env.LOCALAPPDATA,
+  'Microsoft', 'WinGet', 'Packages', 'Google.PlatformTools_Microsoft.Winget.Source_8wekyb3d8bbwe', 'platform-tools', 'adb.exe');
+const BRIGHT_ON = 110;   // 0 bis 255
+const BRIGHT_OFF = 0;
+
+function log(msg) {
+  const line = new Date().toISOString() + ' ' + msg + '\n';
+  try { if (fs.existsSync(LOG) && fs.statSync(LOG).size > 512 * 1024) fs.renameSync(LOG, LOG + '.1'); } catch {}
+  fs.appendFile(LOG, line, () => {});
+}
+
+// ---------- PowerShell-Helfer (Audio, Tasten), läuft dauerhaft ----------
+let helper, buf = '', waiting = [], chain = Promise.resolve();
+function startHelper() {
+  helper = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(ROOT, 'helper.ps1')],
+    { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
+  buf = '';
+  helper.stdout.on('data', d => {
+    buf += d.toString();
+    let i;
+    while ((i = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+      if (!line) continue;
+      let obj; try { obj = JSON.parse(line); } catch { continue; }
+      if (obj.ready) continue;
+      const w = waiting.shift(); if (w) w(obj);
+    }
+  });
+  helper.stderr.on('data', d => log('helper stderr: ' + d.toString().trim()));
+  helper.on('exit', code => {
+    log('helper beendet (' + code + '), Neustart');
+    waiting.splice(0).forEach(w => w({ error: 'helper neu gestartet' }));
+    setTimeout(startHelper, 1000);
+  });
+}
+function cmd(line) {
+  const p = chain.then(() => new Promise(resolve => {
+    const t = setTimeout(() => resolve({ error: 'Zeitüberschreitung' }), 5000);
+    waiting.push(o => { clearTimeout(t); resolve(o); });
+    helper.stdin.write(line + '\n');
+  }));
+  chain = p.catch(() => {});
+  return p;
+}
+
+// ---------- Aktionen ----------
+const VK = { mute: 173, next: 176, prev: 177, play: 179 };
+function launch(file, args) {
+  const c = spawn(file, args, { detached: true, stdio: 'ignore', windowsHide: true });
+  c.on('error', e => log('Start fehlgeschlagen: ' + file + ' ' + e.message));
+  c.unref();
+}
+const ACTIONS = {
+  mic: () => cmd('mic'),
+  mute: () => cmd('mute'),
+  down: () => cmd('vol -5'),
+  up: () => cmd('vol 5'),
+  prev: () => cmd('key ' + VK.prev),
+  play: () => cmd('key ' + VK.play),
+  next: () => cmd('key ' + VK.next),
+  shot: () => cmd('shot'),
+  discord: () => { launch(path.join(process.env.LOCALAPPDATA, 'Discord', 'Update.exe'), ['--processStart', 'Discord.exe']); return cmd('state'); },
+  spotify: () => { launch('explorer.exe', ['spotify:']); return cmd('state'); },
+};
+
+// ---------- Tablet per adb ----------
+function adb(args) {
+  return new Promise(resolve => execFile(ADB, args, { windowsHide: true, timeout: 8000 },
+    (err, out) => resolve(err ? null : String(out))));
+}
+let tabletConnected = false;
+async function watchTablet() {
+  const ok = (await adb(['reverse', 'tcp:' + PORT, 'tcp:' + PORT])) !== null;
+  if (ok && !tabletConnected) {
+    tabletConnected = true;
+    log('Tablet verbunden, Tunnel steht');
+    // Bildschirm bleibt am Kabel an (Schlafmodus macht das Deck), Querformat, feste Helligkeit
+    await adb(['shell', 'settings put global stay_on_while_plugged_in 3; settings put system accelerometer_rotation 0; settings put system user_rotation 1; settings put system screen_brightness_mode 0; settings put system screen_brightness ' + BRIGHT_ON]);
+    // application_id sorgt dafür, dass Chrome immer denselben Tab nimmt statt neue zu öffnen
+    await adb(['shell', 'am start -a android.intent.action.VIEW -d http://localhost:' + PORT + '/ -e com.android.browser.application_id deck com.android.chrome']);
+  } else if (!ok && tabletConnected) {
+    tabletConnected = false;
+    log('Tablet getrennt');
+  }
+  // Sicherheitsnetz: Licht ist aus, aber vorne läuft nicht mehr Chrome -> Licht an
+  if (ok && screenOff) {
+    const focus = await adb(['shell', 'dumpsys window windows | grep -m1 mCurrentFocus']);
+    if (focus && !focus.includes('com.android.chrome')) { log('Deck nicht mehr vorne, Licht an'); await screen(true); }
+  }
+}
+let screenOff = false;
+function screen(on) {
+  screenOff = !on;
+  return adb(['shell', 'settings put system screen_brightness ' + (on ? BRIGHT_ON : BRIGHT_OFF)]);
+}
+
+// ---------- HTTP ----------
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
+  '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml' };
+function send(res, code, body, type) {
+  res.writeHead(code, { 'Content-Type': type || 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body));
+}
+const server = http.createServer(async (req, res) => {
+  // Nur Anfragen über localhost (PC selbst oder der adb-Tunnel)
+  const host = (req.headers.host || '').split(':')[0];
+  if (host !== 'localhost' && host !== '127.0.0.1') return send(res, 403, { error: 'nur localhost' });
+  const url = new URL(req.url, 'http://localhost');
+  try {
+    if (url.pathname === '/api/state' && req.method === 'GET') return send(res, 200, await cmd('state'));
+    let m = url.pathname.match(/^\/api\/action\/([a-z]+)$/);
+    if (m && req.method === 'POST') {
+      const fn = ACTIONS[m[1]];
+      if (!fn) return send(res, 404, { error: 'unbekannte Aktion' });
+      return send(res, 200, await fn());
+    }
+    m = url.pathname.match(/^\/api\/screen\/(on|off)$/);
+    if (m && req.method === 'POST') { await screen(m[1] === 'on'); return send(res, 200, { ok: true }); }
+    // statische Dateien
+    let file = url.pathname === '/' ? '/index.html' : url.pathname;
+    file = path.normalize(path.join(PUB, file));
+    if (!file.startsWith(PUB + path.sep)) return send(res, 403, { error: 'verboten' });
+    fs.readFile(file, (err, data) => err ? send(res, 404, { error: 'nicht gefunden' })
+      : send(res, 200, data, TYPES[path.extname(file)] || 'application/octet-stream'));
+  } catch (e) {
+    log('Fehler: ' + e.message);
+    send(res, 500, { error: e.message });
+  }
+});
+server.on('error', e => { log('Server-Fehler: ' + e.message); process.exit(1); });
+server.listen(PORT, HOST, () => {
+  log('Deck läuft auf http://' + HOST + ':' + PORT);
+  startHelper();
+  watchTablet();
+  setInterval(watchTablet, 5000);
+});

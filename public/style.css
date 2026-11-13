@@ -1,0 +1,29 @@
+/* Graphit, Raster 5 x 2. Maße in vw, weil das Deck den ganzen Bildschirm füllt. */
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; background: #0e0f12; overflow: hidden; }
+body { font-family: "Segoe UI", Roboto, system-ui, sans-serif; color: #e7e9ee; user-select: none; -webkit-user-select: none; touch-action: none; }
+.deck { position: fixed; inset: 0; display: flex; flex-direction: column; }
+.bar { display: flex; align-items: center; gap: 2vw; padding: 2vw 3vw 0; font-size: 1.5vw; color: #6f7483; }
+.dot { width: .9vw; height: .9vw; border-radius: 50%; display: inline-block; margin-right: .7vw; vertical-align: middle; background: #6f7483; }
+.ok .dot { background: #3dd6c6; }
+.bad .dot { background: #ff5a5f; }
+.bad #conntext { color: #ff8a8e; }
+.vol { margin-left: auto; display: flex; align-items: center; gap: 1vw; }
+.vol i { display: block; width: 12vw; height: .7vw; border-radius: 1vw; overflow: hidden; background: #23252b; }
+.vol i b { display: block; height: 100%; width: 0; background: #e7e9ee; transition: width .15s; }
+.vol.muted i b { background: #ff5a5f; }
+.vol em { font-style: normal; min-width: 4vw; text-align: right; }
+.grid { flex: 1; display: grid; grid-template-columns: repeat(5, 1fr); grid-template-rows: repeat(2, 1fr); gap: 1.8vw; padding: 2.4vw 3vw 3vw; min-height: 0; }
+.key { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.1vw; background: #1a1c21; border: 1px solid #262931; border-radius: 2.2vw; transition: transform .08s, background .12s, border-color .12s, color .12s; min-height: 0; }
+.key svg { width: 5.2vw; height: 5.2vw; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.key .lbl { font-size: 1.6vw; color: #8b90a0; letter-spacing: .02em; }
+.key.down { transform: scale(.96); background: #23262d; }
+.key.on { background: #2a1214; border-color: #5a2226; color: #ff5a5f; }
+.key.on .lbl { color: #ff8a8e; }
+.key .slash { display: none; }
+.key.on .slash { display: inline; }
+.key.fail { border-color: #5a2226; }
+.toast { position: fixed; left: 50%; bottom: 1.6vw; transform: translate(-50%, 1vw); opacity: 0; transition: .2s; font-size: 1.5vw; padding: .7vw 2vw; border-radius: 3vw; pointer-events: none; background: #e7e9ee; color: #0e0f12; }
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+.sleep { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity .6s; }
+body.sleeping .sleep { opacity: 1; pointer-events: auto; }
