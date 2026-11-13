@@ -91,6 +91,34 @@ function DiscordWindow {
 }
 function CamButton { $w = DiscordWindow; if (-not $w) { return $null }; return $w.FindFirst($DESC, $CAM) }
 function CamState { $b = CamButton; if (-not $b) { return $null }; return [bool]($CAM_ON_NAMES -contains $b.Current.Name) }
+# Vorschau-Fenster "Bereit fuer den Videochat?" bestaetigen. Anker ist das Kontrollkaestchen, gesucht wird
+# nur in dessen Naehe, damit nie der gleichnamige Knopf in der Anrufleiste erwischt wird.
+function CamConfirm([int]$ms) {
+  $walker = [System.Windows.Automation.TreeWalker]::RawViewWalker
+  $sw = [Diagnostics.Stopwatch]::StartNew()
+  while ($sw.ElapsedMilliseconds -lt $ms) {
+    $w = DiscordWindow
+    if ($w) {
+      $anchor = $w.FindFirst($DESC, $PREVIEW)
+      $node = $anchor
+      for ($i = 0; $i -lt 4 -and $node; $i++) {
+        $node = $walker.GetParent($node)
+        if (-not $node) { break }
+        $b = $node.FindFirst($DESC, $CONFIRM)
+        if ($b) { $b.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); return $true }
+      }
+    }
+    Start-Sleep -Milliseconds 30
+  }
+  return $false
+}
+function CamToggle {
+  $b = CamButton
+  if (-not $b) { [DeckAudio]::Combo([byte[]](17, 18, 16, 67)); $null = CamConfirm 3000; return }
+  $turnOn = $CAM_OFF_NAMES -contains $b.Current.Name
+  $b.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+  if ($turnOn) { $null = CamConfirm 2000 }
+}
 
 # Mute und Full Mute unten links neben dem Profilbild. Dort sind es Umschalter (TogglePattern),
 # die Namen bleiben in beiden Zustaenden gleich. Die gleichnamigen Knoepfe in der Anrufleiste
