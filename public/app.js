@@ -120,8 +120,6 @@ function renderSys(s) {
     const t = lvl(s.gpu.temp, 80, 87);
     stat('s-gpu', s.gpu.util, s.gpu.util + '<small>%</small>', t);
     const em = $('s-temp'); em.textContent = s.gpu.temp + '°'; em.className = t;
-    const p = s.gpu.vram / s.gpu.vramTotal * 100;
-    stat('s-vram', p, gb(s.gpu.vram) + '<small>/ ' + s.gpu.vramTotal + ' GB</small>', lvl(p, 90, 97));
   }
 }
 function listen() {
