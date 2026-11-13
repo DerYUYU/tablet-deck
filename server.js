@@ -75,6 +75,9 @@ const ACTIONS = {
   // drückt Discords Kameraknopf direkt (UI Automation) und bestätigt das Vorschau-Fenster;
   // ohne Discord-Fenster Rückfall auf die Tastenbelegung Strg+Alt+Umschalt+C
   cam: () => cmd('cam'),
+  // Discord: Stummschalten und Ein-/Ausgabe deaktivieren, ebenfalls direkt über die Knöpfe im Sprachfeld
+  dmute: () => cmd('dmute'),
+  ddeaf: () => cmd('ddeaf'),
   discord: () => { launch(path.join(process.env.LOCALAPPDATA, 'Discord', 'Update.exe'), ['--processStart', 'Discord.exe']); return cmd('state'); },
   spotify: () => { launch('explorer.exe', ['spotify:']); return cmd('state'); },
 };

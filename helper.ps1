@@ -92,6 +92,20 @@ function DiscordWindow {
 function CamButton { $w = DiscordWindow; if (-not $w) { return $null }; return $w.FindFirst($DESC, $CAM) }
 function CamState { $b = CamButton; if (-not $b) { return $null }; return [bool]($CAM_ON_NAMES -contains $b.Current.Name) }
 
+# Stummschalten und Ein-/Ausgabe deaktivieren (Full Mute) im Sprachfeld; Name zeigt den Zustand
+$DISCORD = @{
+  mute = @{ on = @('Stummschaltung aufheben', 'Unmute'); off = @('Stummschalten', 'Mute') }
+  deaf = @{ on = @('Ein- und Ausgabe aktivieren', 'Undeafen'); off = @('Ein- und Ausgabe deaktivieren', 'Deafen') }
+}
+foreach ($k in @($DISCORD.Keys)) { $d = $DISCORD[$k]; $d.cond = New-Object System.Windows.Automation.AndCondition($BTN, (AnyName ($d.on + $d.off))) }
+function DiscordButton($k) { $w = DiscordWindow; if (-not $w) { return $null }; return $w.FindFirst($DESC, $DISCORD[$k].cond) }
+function DiscordState($k) { $b = DiscordButton $k; if (-not $b) { return $null }; return [bool]($DISCORD[$k].on -contains $b.Current.Name) }
+function DiscordToggle($k) {
+  $b = DiscordButton $k
+  if (-not $b) { throw 'Discord-Knopf nicht gefunden (Discord-Fenster offen?)' }
+  $b.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+}
+
 # Bestaetigt das Vorschau-Fenster. Der Sprachfeld-Knopf heisst ebenfalls "Kamera anschalten",
 # deshalb nur hoechstens 4 Ebenen ueber dem Kontrollkaestchen des Fensters suchen.
 function CamConfirm([int]$ms) {
@@ -124,10 +138,12 @@ function CamToggle {
 try { $null = DiscordWindow } catch {}
 
 function State {
-  $s = @{ vol = -1; muted = $false; mic = $null; cam = $null }
+  $s = @{ vol = -1; muted = $false; mic = $null; cam = $null; dmute = $null; ddeaf = $null }
   try { $s.vol = [int][math]::Round([DeckAudio]::GetVol() * 100); $s.muted = [DeckAudio]::GetMute(0) } catch {}
   try { $s.mic = [DeckAudio]::GetMute(1) } catch {}
   try { $s.cam = CamState } catch {}
+  try { $s.dmute = DiscordState 'mute' } catch {}
+  try { $s.ddeaf = DiscordState 'deaf' } catch {}
   return $s
 }
 
@@ -146,6 +162,8 @@ while ($true) {
       'key'   { [DeckAudio]::Key([byte][int]$p[1]) }
       'shot'  { [DeckAudio]::WinPrint() }
       'cam'   { CamToggle }
+      'dmute' { DiscordToggle 'mute' }
+      'ddeaf' { DiscordToggle 'deaf' }
       'combo' { [DeckAudio]::Combo([byte[]]($p[1..($p.Length - 1)] | ForEach-Object { [int]$_ })) }
       default { $err = "unknown command: $($p[0])" }
     }
