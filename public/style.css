@@ -9,6 +9,24 @@ body { font-family: "Segoe UI", Roboto, system-ui, sans-serif; color: #e7e9ee; u
 .bad .dot { background: #ff5a5f; }
 .bad #conntext { color: #ff8a8e; }
 .clock { margin-left: auto; display: flex; align-items: baseline; gap: 1.2vw; }
+.bar { white-space: nowrap; } #conn, .clock { flex: none; }
+/* PC- und Internet-Werte zwischen Verbindung und Uhr (Variante C) */
+.sys { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 1vw; min-width: 0; overflow: hidden; color: #8b90a0; font-variant-numeric: tabular-nums; }
+.sys > * { flex: none; }
+.sys.empty { visibility: hidden; }
+.sys b { color: #e7e9ee; font-weight: 500; }
+.sbars { display: grid; grid-template-columns: auto 6vw auto; column-gap: .7vw; row-gap: .35vw; align-items: center; font-size: 1.1vw; line-height: 1; }
+.sbars i { display: block; height: .45vw; border-radius: .3vw; background: #262931; overflow: hidden; }
+.sbars i u { display: block; height: 100%; width: 0; background: #e7e9ee; transition: width .4s; }
+.sbars span:nth-child(3n) { color: #c3c7d1; min-width: 5.6vw; }
+.sys .w { color: #ffb02b !important; } .sys .r { color: #ff5a5f !important; } .sys .g { color: #3dd6c6 !important; }
+.sbars i u.w { background: #ffb02b; } .sbars i u.r { background: #ff5a5f; }
+.ssep { width: 1px; height: 2.2vw; background: #2c2f37; }
+.sys .graph { flex: 1 1 auto; min-width: 8vw; height: 3vw; }
+.graph .dn { fill: rgba(61,214,198,.18); stroke: #3dd6c6; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.graph .up { fill: none; stroke: #8fb4ff; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.leg { display: flex; flex-direction: column; gap: .35vw; font-size: 1.15vw; line-height: 1; }
+.leg .cdn { color: #3dd6c6; } .leg .cup { color: #8fb4ff; }
 .clock .date { font-size: 1.5vw; color: #6f7483; }
 .clock .time { font-size: 2.6vw; color: #e7e9ee; font-weight: 500; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
 .grid { flex: 1; display: grid; grid-template-columns: repeat(5, 1fr); grid-template-rows: repeat(2, 1fr); gap: 1.8vw; padding: 2.4vw 3vw 3vw; min-height: 0; }

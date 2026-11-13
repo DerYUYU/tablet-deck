@@ -4,6 +4,7 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const os = require('os');
 const { spawn, execFile } = require('child_process');
 
 const PORT = 8765;
@@ -176,6 +177,59 @@ function watchLimits() {
   setInterval(() => { if (readLimits()) broadcast(); }, 5000);   // Rückfall, falls ein Ereignis verloren geht
 }
 
+// ---------- PC- und Internet-Werte für die obere Leiste ----------
+// CPU und RAM aus Node, Grafikkarte aus nvidia-smi (läuft dauerhaft, eine Zeile pro Sekunde),
+// Netz und Ping aus stats.ps1. Jede Sekunde ein Paket an alle Tablets.
+const HIST = 60;
+const sys = { cpu: null, ram: null, gpu: null, rx: null, tx: null, ping: null, loss: 0, hist: { rx: [], tx: [] } };
+const pings = [];
+let cpuPrev = os.cpus().map(c => c.times);
+function sampleCpu() {
+  const now = os.cpus().map(c => c.times);
+  let busy = 0, total = 0;
+  now.forEach((t, i) => {
+    const p = cpuPrev[i] || t;
+    const d = k => t[k] - p[k];
+    const all = d('user') + d('nice') + d('sys') + d('idle') + d('irq');
+    total += all; busy += all - d('idle');
+  });
+  cpuPrev = now;
+  sys.cpu = total > 0 ? Math.round(busy / total * 100) : null;
+  sys.ram = { used: +((os.totalmem() - os.freemem()) / 2 ** 30).toFixed(1), total: Math.round(os.totalmem() / 2 ** 30) };
+}
+function lines(child, onLine) {
+  let b = '';
+  child.stdout.on('data', d => { b += d; let i; while ((i = b.indexOf('\n')) >= 0) { const l = b.slice(0, i).trim(); b = b.slice(i + 1); if (l) onLine(l); } });
+}
+function sampleGpu() {
+  execFile('nvidia-smi', ['--query-gpu=utilization.gpu,temperature.gpu,memory.used,memory.total', '--format=csv,noheader,nounits'],
+    { windowsHide: true, timeout: 2000 }, (err, out) => {
+      const [util, temp, used, total] = err ? [] : String(out).split(',').map(Number);
+      sys.gpu = util >= 0 ? { util, temp, vram: +(used / 1024).toFixed(1), vramTotal: Math.round(total / 1024) } : null;
+    });
+}
+function startStats() {
+  const c = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(ROOT, 'stats.ps1'), '-ParentPid', String(process.pid)], { windowsHide: true });
+  lines(c, l => {
+    let o; try { o = JSON.parse(l); } catch { return; }
+    sys.rx = o.rx; sys.tx = o.tx; sys.ping = o.ping;
+    if (o.rx !== null) { sys.hist.rx.push(o.rx); sys.hist.tx.push(o.tx); }
+    if (sys.hist.rx.length > HIST) { sys.hist.rx.shift(); sys.hist.tx.shift(); }
+    pings.push(o.ping === null); if (pings.length > HIST) pings.shift();
+    sys.loss = Math.round(pings.filter(Boolean).length / pings.length * 100);
+  });
+  c.stderr.on('data', d => log('stats stderr: ' + d.toString().trim()));
+  c.on('exit', () => setTimeout(startStats, 3000));
+}
+function watchSys() {
+  startStats();
+  setInterval(() => {
+    sampleCpu(); sampleGpu();
+    const msg = 'data: ' + JSON.stringify({ sys }) + '\n\n';
+    for (const res of clients) res.write(msg);
+  }, 1000);
+}
+
 // ---------- HTTP ----------
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml' };
@@ -224,6 +278,7 @@ server.listen(PORT, HOST, () => {
   log('Deck läuft auf http://' + HOST + ':' + PORT);
   startHelper();
   watchLimits();
+  watchSys();
   watchTablet();
   setInterval(watchTablet, 5000);
 });
