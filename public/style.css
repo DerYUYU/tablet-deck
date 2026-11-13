@@ -52,3 +52,8 @@ body.sleeping .sleep { opacity: 1; pointer-events: auto; }
 /* PC aus oder getrennt: komplett schwarz, nichts anzeigen */
 .offline-cover { position: fixed; inset: 0; background: #000; display: none; z-index: 10; }
 body.offline .offline-cover { display: block; }
+
+/* Pane-Taste: Balken beim Halten (1 s = Position merken) */
+.key.holding { position: relative; overflow: hidden; }
+.key.holding::after { content: ''; position: absolute; left: 0; bottom: 0; height: .5vw; width: 100%; background: #3dd6c6; transform-origin: left; animation: hold 1s linear forwards; }
+@keyframes hold { from { transform: scaleX(0); } to { transform: scaleX(1); } }

@@ -88,7 +88,20 @@ const ACTIONS = {
     delete r.error;
     return r;
   },
+  // Pane-Taste: Pane an die gemerkte Stelle setzen und nach vorne holen; Halten merkt die aktuelle Stelle
+  panepos: async () => {
+    let p; try { p = JSON.parse(fs.readFileSync(PANE_POS, 'utf8')); } catch { return ACTIONS.pane(); }
+    const r = await cmd(['place Pane', p.x, p.y, p.w, p.h, p.max ? 1 : 0].join(' '));
+    if (r.error === 'kein Fenster') return ACTIONS.pane();
+    return r;
+  },
+  panesave: async () => {
+    const r = await cmd('where Pane');
+    if (r.rect) { fs.writeFileSync(PANE_POS, JSON.stringify(r.rect)); log('Pane-Position gemerkt: ' + JSON.stringify(r.rect)); }
+    return r;
+  },
 };
+const PANE_POS = path.join(ROOT, 'pane-pos.json');
 
 // ---------- Tablet per adb ----------
 function adb(args) {

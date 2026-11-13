@@ -9,17 +9,17 @@ const I = {
   play: '<svg viewBox="0 0 24 24"><path d="M4 5.5l8 6.5-8 6.5z"/><path d="M16 6v12M20.5 6v12"/></svg>',
   next: '<svg viewBox="0 0 24 24"><path d="M18 5v14M5 5l10 7-10 7z"/></svg>',
   discord: '<svg viewBox="0 0 24 24"><path d="M20 15a2 2 0 0 1-2 2H8l-4 4V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2z"/><circle cx="9" cy="10" r=".6"/><circle cx="15" cy="10" r=".6"/></svg>',
-  spotify: '<svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>',
+  panepos: '<svg viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="16" rx="2.5"/><path d="M9 4v16M9 10h12.5"/></svg>',
   dmute: '<svg viewBox="0 0 24 24"><rect x="9" y="2.5" width="6" height="11.5" rx="3"/><path d="M5 10.5a7 7 0 0 0 14 0M12 17.5v3.5M8.5 21h7"/><path class="slash" d="M3.5 3.5l17 17"/></svg>',
   ddeaf: '<svg viewBox="0 0 24 24"><path d="M4 14.5V12a8 8 0 0 1 16 0v2.5"/><rect x="3" y="14" width="4.5" height="6.5" rx="1.6"/><rect x="16.5" y="14" width="4.5" height="6.5" rx="1.6"/><path class="slash" d="M3.5 3.5l17 17"/></svg>',
   cam: '<svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="13" height="12" rx="2.5"/><path d="M15.5 10.5 21 7v10l-5.5-3.5"/></svg>'
 };
 // Raster 5 x 2, links oben nach rechts unten. Die Limits-Taste ist doppelt breit (ersetzt Leiser und Lauter).
 const KEYS = [
-  ['dmute', 'Mute'], ['ddeaf', 'Full Mute'], ['cam', 'Cam'], ['discord', 'Discord'], ['spotify', 'Spotify'],
+  ['dmute', 'Mute'], ['ddeaf', 'Full Mute'], ['cam', 'Cam'], ['discord', 'Discord'], ['panepos', 'Pane'],
   ['limits'], ['prev', 'Zurück'], ['play', 'Play/Pause'], ['next', 'Weiter']
 ];
-const TOAST = { prev: 'Vorheriger Titel', next: 'Nächster Titel', play: 'Play/Pause', discord: 'Discord wird geöffnet', spotify: 'Spotify wird geöffnet', pane: 'Pane wird geöffnet' };
+const TOAST = { prev: 'Vorheriger Titel', next: 'Nächster Titel', play: 'Play/Pause', discord: 'Discord wird geöffnet', pane: 'Pane wird geöffnet', panesave: 'Position gemerkt' };
 
 const $ = id => document.getElementById(id);
 const limitRows = '<div class="lrow" data-k="five_hour"><span class="ln">5h</span><i><b></b></i><span class="lp">–</span><span class="lr"></span></div>' +
@@ -112,15 +112,32 @@ listen();
 // ---------- Tasten ----------
 document.querySelectorAll('.key').forEach(key => {
   const a = key.dataset.a === 'limits' ? 'pane' : key.dataset.a;   // Limits-Feld öffnet Pane
-  key.addEventListener('pointerdown', async e => {
+  async function run(act) {
+    if (TOAST[act]) say(TOAST[act]);
+    const r = await call('POST', '/api/action/' + act);
+    key.classList.toggle('fail', !r.ok);
+    if (r.st && r.st.error) say('Fehler: ' + r.st.error);
+    else if (r.st && r.st.placed === false) say('Zweiter Monitor nicht da, nur nach vorne geholt');
+    show(r.st, r.ms);
+  }
+  if (a === 'panepos') {
+    // Tippen: Pane an die gemerkte Stelle. 1 s halten: aktuelle Stelle merken.
+    let timer = null;
+    key.addEventListener('pointerdown', e => {
+      if (asleep) return;
+      e.preventDefault();
+      key.classList.add('down', 'holding');
+      timer = setTimeout(() => { timer = null; key.classList.remove('holding'); run('panesave'); }, 1000);
+    });
+    key.addEventListener('pointerup', () => { key.classList.remove('down', 'holding'); if (timer) { clearTimeout(timer); timer = null; run('panepos'); } });
+    ['pointerleave', 'pointercancel'].forEach(ev => key.addEventListener(ev, () => { key.classList.remove('down', 'holding'); clearTimeout(timer); timer = null; }));
+    return;
+  }
+  key.addEventListener('pointerdown', e => {
     if (asleep) return;   // erster Tipper weckt nur
     e.preventDefault();
     key.classList.add('down');
-    if (TOAST[a]) say(TOAST[a]);
-    const r = await call('POST', '/api/action/' + a);
-    key.classList.toggle('fail', !r.ok);
-    if (r.st && r.st.error) say('Fehler: ' + r.st.error);
-    show(r.st, r.ms);
+    run(a);
   });
   ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => key.addEventListener(ev, () => key.classList.remove('down')));
 });

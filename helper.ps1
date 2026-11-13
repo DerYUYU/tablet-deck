@@ -70,6 +70,27 @@ public static class DeckAudio {
     keybd_event(0x12, 0, 0, UIntPtr.Zero); keybd_event(0x12, 0, 2, UIntPtr.Zero);
     return SetForegroundWindow(h);
   }
+
+  // Fenster an eine feste Stelle setzen (Pane-Taste). Liegt die Stelle auf keinem Monitor
+  // (zweiter Bildschirm aus), wird nur nach vorne geholt.
+  [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
+  [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+  [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr h);
+  [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int hh, uint flags);
+  [DllImport("user32.dll")] static extern IntPtr MonitorFromRect(ref RECT r, uint flags);
+  public static int[] Where(IntPtr h) { RECT r; GetWindowRect(h, out r); return new int[] { r.L, r.T, r.R - r.L, r.B - r.T, IsZoomed(h) ? 1 : 0 }; }
+  // max = 1: auf dem Monitor dieser Stelle maximieren (gemerkt wurde ein maximiertes Fenster)
+  public static bool Place(IntPtr h, int x, int y, int w, int hh, int max) {
+    var r = new RECT { L = x, T = y, R = x + w, B = y + hh };
+    bool onScreen = MonitorFromRect(ref r, 0) != IntPtr.Zero;
+    if (onScreen) {
+      if (IsZoomed(h) || IsIconic(h)) ShowWindow(h, 9);
+      SetWindowPos(h, IntPtr.Zero, x, y, w, hh, 0x0004 | 0x0010);
+      if (max == 1) ShowWindow(h, 3);
+    }
+    Front(h);
+    return onScreen;
+  }
 }
 '@
 
@@ -177,7 +198,7 @@ function State {
 while ($true) {
   $line = [Console]::In.ReadLine()
   if ($null -eq $line) { break }
-  $err = $null
+  $err = $null; $extra = $null
   try {
     $p = $line.Trim().Split(' ')
     switch ($p[0]) {
@@ -195,11 +216,23 @@ while ($true) {
         if (-not $w) { throw 'kein Fenster' }
         $null = [DeckAudio]::Front($w.MainWindowHandle)
       }
+      'place' {
+        $w = Get-Process $p[1] -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
+        if (-not $w) { throw 'kein Fenster' }
+        $extra = @{ placed = [DeckAudio]::Place($w.MainWindowHandle, [int]$p[2], [int]$p[3], [int]$p[4], [int]$p[5], [int]$p[6]) }
+      }
+      'where' {
+        $w = Get-Process $p[1] -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
+        if (-not $w) { throw 'kein Fenster' }
+        $r = [DeckAudio]::Where($w.MainWindowHandle)
+        $extra = @{ rect = @{ x = $r[0]; y = $r[1]; w = $r[2]; h = $r[3]; max = $r[4] } }
+      }
       'combo' { [DeckAudio]::Combo([byte[]]($p[1..($p.Length - 1)] | ForEach-Object { [int]$_ })) }
       default { $err = "unknown command: $($p[0])" }
     }
   } catch { $err = $_.Exception.Message }
   $s = State
   if ($err) { $s.error = $err }
+  if ($extra) { foreach ($k in $extra.Keys) { $s[$k] = $extra[$k] } }
   [Console]::Out.WriteLine(($s | ConvertTo-Json -Compress))
 }
