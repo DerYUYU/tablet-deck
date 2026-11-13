@@ -35,6 +35,14 @@ function say(s) {
   clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 1100);
 }
 
+// ---------- Uhr rechts oben ----------
+function tick() {
+  const n = new Date();
+  $('time').textContent = n.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+  $('date').textContent = n.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' });
+}
+tick(); setInterval(tick, 1000);
+
 // ---------- Verbindung (PC aus -> schwarz) ----------
 let lastContact = Date.now();
 function contact(ok) {
@@ -47,8 +55,6 @@ function show(st, ms) {
   if (!st || st.error && st.vol === undefined) { conn.className = 'bad'; $('conntext').textContent = 'getrennt'; return; }
   conn.className = 'ok';
   $('conntext').textContent = 'verbunden' + (ms !== undefined ? ' · ' + ms + ' ms' : '');
-  if (st.vol >= 0) { $('volbar').style.width = st.vol + '%'; $('volnum').textContent = st.vol + ' %'; }
-  $('vol').classList.toggle('muted', !!st.muted);
   const dm = document.querySelector('[data-a="dmute"]'), dd = document.querySelector('[data-a="ddeaf"]');
   dm.classList.toggle('on', st.dmute === true);
   dm.querySelector('.lbl').textContent = st.dmute === true ? 'Gemutet' : 'Mute';

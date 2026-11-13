@@ -8,11 +8,9 @@ body { font-family: "Segoe UI", Roboto, system-ui, sans-serif; color: #e7e9ee; u
 .ok .dot { background: #3dd6c6; }
 .bad .dot { background: #ff5a5f; }
 .bad #conntext { color: #ff8a8e; }
-.vol { margin-left: auto; display: flex; align-items: center; gap: 1vw; }
-.vol i { display: block; width: 12vw; height: .7vw; border-radius: 1vw; overflow: hidden; background: #23252b; }
-.vol i b { display: block; height: 100%; width: 0; background: #e7e9ee; transition: width .15s; }
-.vol.muted i b { background: #ff5a5f; }
-.vol em { font-style: normal; min-width: 4vw; text-align: right; }
+.clock { margin-left: auto; display: flex; align-items: baseline; gap: 1.2vw; }
+.clock .date { font-size: 1.5vw; color: #6f7483; }
+.clock .time { font-size: 2.6vw; color: #e7e9ee; font-weight: 500; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
 .grid { flex: 1; display: grid; grid-template-columns: repeat(5, 1fr); grid-template-rows: repeat(2, 1fr); gap: 1.8vw; padding: 2.4vw 3vw 3vw; min-height: 0; }
 .key { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.1vw; background: #1a1c21; border: 1px solid #262931; border-radius: 2.2vw; transition: transform .08s, background .12s, border-color .12s, color .12s; min-height: 0; }
 .key svg { width: 5.2vw; height: 5.2vw; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
