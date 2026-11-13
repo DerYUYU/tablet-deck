@@ -19,7 +19,7 @@ const KEYS = [
   ['dmute', 'Mute'], ['ddeaf', 'Full Mute'], ['cam', 'Cam'], ['discord', 'Discord'], ['panepos', 'Pane'],
   ['limits'], ['prev', 'Zurück'], ['play', 'Play/Pause'], ['next', 'Weiter']
 ];
-const TOAST = { prev: 'Vorheriger Titel', next: 'Nächster Titel', play: 'Play/Pause', discord: 'Discord wird geöffnet', pane: 'Pane wird geöffnet', panesave: 'Position gemerkt' };
+const TOAST = {};   // keine Info-Pop-ups (Yilcay, 14.11.); Fehler werden weiter angezeigt
 
 const $ = id => document.getElementById(id);
 const limitRows = '<div class="lrow" data-k="five_hour"><span class="ln">5h</span><i><b></b></i><span class="lp">–</span><span class="lr"></span></div>' +
