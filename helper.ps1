@@ -64,52 +64,70 @@ public static class DeckAudio {
 
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 $UIA = [System.Windows.Automation.AutomationElement]
-function DiscordWindows {
+$DESC = [System.Windows.Automation.TreeScope]::Descendants
+function Cond($prop, $val) { New-Object System.Windows.Automation.PropertyCondition($prop, $val) }
+function AnyName($names) { $c = @($names | ForEach-Object { Cond $UIA::NameProperty $_ }); New-Object System.Windows.Automation.OrCondition($c) }
+$BTN = Cond $UIA::ControlTypeProperty ([System.Windows.Automation.ControlType]::Button)
+# Kameraknopf im Sprachfeld (Name wechselt mit dem Zustand)
+$CAM_ON_NAMES = 'Kamera ausschalten', 'Turn Off Camera'
+$CAM_OFF_NAMES = 'Kamera anschalten', 'Turn On Camera'
+$CAM = New-Object System.Windows.Automation.AndCondition($BTN, (AnyName ($CAM_ON_NAMES + $CAM_OFF_NAMES)))
+# Kontrollkaestchen im Vorschau-Fenster "Bereit fuer den Videochat?"
+$PREVIEW = AnyName @('Immer Videovorschau anzeigen', 'Always preview video')
+$CONFIRM = New-Object System.Windows.Automation.AndCondition($BTN, (AnyName $CAM_OFF_NAMES))
+
+# Discord-Hauptfenster, zwischengespeichert. Chromium gibt seine Bedienelemente erst nach der
+# ersten Abfrage frei, deshalb beim Finden einmal vorab anfragen.
+$script:dw = $null
+function DiscordWindow {
+  if ($script:dw) { try { $null = $script:dw.Current.ProcessId; return $script:dw } catch { $script:dw = $null } }
   $ids = @((Get-Process Discord -ErrorAction SilentlyContinue).Id)
-  if (-not $ids) { return @() }
-  $UIA::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children, [System.Windows.Automation.Condition]::TrueCondition) |
-    Where-Object { $ids -contains $_.Current.ProcessId }
+  if (-not $ids) { return $null }
+  $w = $UIA::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children, [System.Windows.Automation.Condition]::TrueCondition) |
+    Where-Object { $ids -contains $_.Current.ProcessId } | Select-Object -First 1
+  if ($w) { $null = $w.FindFirst($DESC, [System.Windows.Automation.Condition]::TrueCondition); Start-Sleep -Milliseconds 200 }
+  $script:dw = $w
+  return $w
 }
-# Discord (Chromium) gibt seine Bedienelemente erst nach der ersten Abfrage frei, deshalb einmal vorab anfragen.
-function WarmUp { foreach ($w in DiscordWindows) { $null = $w.FindFirst([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition) } }
-# Bestaetigt das Fenster "Bereit fuer den Videochat?" per Klick auf "Kamera anschalten", ohne Fokus oder Tastendruck.
-# Achtung: Der Kameraknopf im Sprachfeld heisst ebenfalls "Kamera anschalten". Deshalb nur innerhalb des
-# Vorschau-Fensters suchen: Ausgangspunkt ist dessen Kontrollkaestchen "Immer Videovorschau anzeigen",
-# von dort aufwaerts bis zum ersten Vorfahren, der den Knopf enthaelt.
+function CamButton { $w = DiscordWindow; if (-not $w) { return $null }; return $w.FindFirst($DESC, $CAM) }
+function CamState { $b = CamButton; if (-not $b) { return $null }; return [bool]($CAM_ON_NAMES -contains $b.Current.Name) }
+
+# Bestaetigt das Vorschau-Fenster. Der Sprachfeld-Knopf heisst ebenfalls "Kamera anschalten",
+# deshalb nur hoechstens 4 Ebenen ueber dem Kontrollkaestchen des Fensters suchen.
 function CamConfirm([int]$ms) {
-  $T = [System.Windows.Automation.TreeScope]::Descendants
-  $btnType = New-Object System.Windows.Automation.PropertyCondition($UIA::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)
   $walker = [System.Windows.Automation.TreeWalker]::RawViewWalker
   $sw = [Diagnostics.Stopwatch]::StartNew()
   while ($sw.ElapsedMilliseconds -lt $ms) {
-    foreach ($w in DiscordWindows) {
-      $all = $w.FindAll($T, [System.Windows.Automation.Condition]::TrueCondition)
-      $anchor = $null
-      foreach ($e in $all) { if ($e.Current.Name -match 'Videovorschau|Always preview video') { $anchor = $e; break } }
-      if (-not $anchor) { continue }
+    $w = DiscordWindow
+    if ($w) {
+      $anchor = $w.FindFirst($DESC, $PREVIEW)
       $node = $anchor
-      # hoechstens 4 Ebenen hoch: Knopf und Kaestchen stehen im Fenster direkt beieinander,
-      # weiter oben laege irgendwann die ganze App samt Sprachfeld-Knopf
       for ($i = 0; $i -lt 4 -and $node; $i++) {
         $node = $walker.GetParent($node)
         if (-not $node) { break }
-        foreach ($n in 'Kamera anschalten', 'Turn On Camera') {
-          $c = New-Object System.Windows.Automation.AndCondition($btnType, (New-Object System.Windows.Automation.PropertyCondition($UIA::NameProperty, $n)))
-          $b = $node.FindFirst($T, $c)
-          if ($b) { $b.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); return $true }
-        }
+        $b = $node.FindFirst($DESC, $CONFIRM)
+        if ($b) { $b.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); return $true }
       }
     }
-    Start-Sleep -Milliseconds 150
+    Start-Sleep -Milliseconds 30
   }
   return $false
 }
-try { WarmUp } catch {}
+# Kamera direkt ueber den Knopf im Sprachfeld; ohne Discord-Fenster ueber die Tastenbelegung Strg+Alt+Umschalt+C
+function CamToggle {
+  $b = CamButton
+  if (-not $b) { [DeckAudio]::Combo([byte[]](17, 18, 16, 67)); $null = CamConfirm 3000; return }
+  $turnOn = $CAM_OFF_NAMES -contains $b.Current.Name
+  $b.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+  if ($turnOn) { $null = CamConfirm 2000 }
+}
+try { $null = DiscordWindow } catch {}
 
 function State {
-  $s = @{ vol = -1; muted = $false; mic = $null }
+  $s = @{ vol = -1; muted = $false; mic = $null; cam = $null }
   try { $s.vol = [int][math]::Round([DeckAudio]::GetVol() * 100); $s.muted = [DeckAudio]::GetMute(0) } catch {}
   try { $s.mic = [DeckAudio]::GetMute(1) } catch {}
+  try { $s.cam = CamState } catch {}
   return $s
 }
 
@@ -127,7 +145,7 @@ while ($true) {
       'mic'   { [DeckAudio]::SetMute(1, -not [DeckAudio]::GetMute(1)) }
       'key'   { [DeckAudio]::Key([byte][int]$p[1]) }
       'shot'  { [DeckAudio]::WinPrint() }
-      'camconfirm' { WarmUp; $null = CamConfirm 3000 }
+      'cam'   { CamToggle }
       'combo' { [DeckAudio]::Combo([byte[]]($p[1..($p.Length - 1)] | ForEach-Object { [int]$_ })) }
       default { $err = "unknown command: $($p[0])" }
     }

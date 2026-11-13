@@ -72,9 +72,9 @@ const ACTIONS = {
   play: () => cmd('key ' + VK.play),
   next: () => cmd('key ' + VK.next),
   shot: () => cmd('shot'),
-  // Discord-Tastenbelegung „Kamera umschalten“ = Strg+Alt+Umschalt+C (in Discord einmal so festlegen)
-  // danach das Vorschau-Fenster von Discord bestätigen, falls es kommt (läuft im Hintergrund weiter)
-  cam: () => { const r = cmd('combo 17 18 16 67'); cmd('camconfirm'); return r; },
+  // drückt Discords Kameraknopf direkt (UI Automation) und bestätigt das Vorschau-Fenster;
+  // ohne Discord-Fenster Rückfall auf die Tastenbelegung Strg+Alt+Umschalt+C
+  cam: () => cmd('cam'),
   discord: () => { launch(path.join(process.env.LOCALAPPDATA, 'Discord', 'Update.exe'), ['--processStart', 'Discord.exe']); return cmd('state'); },
   spotify: () => { launch('explorer.exe', ['spotify:']); return cmd('state'); },
 };

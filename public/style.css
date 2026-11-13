@@ -20,6 +20,8 @@ body { font-family: "Segoe UI", Roboto, system-ui, sans-serif; color: #e7e9ee; u
 .key.down { transform: scale(.96); background: #23262d; }
 .key.on { background: #2a1214; border-color: #5a2226; color: #ff5a5f; }
 .key.on .lbl { color: #ff8a8e; }
+.key.live { background: #0f2724; border-color: #1f4f4a; color: #3dd6c6; }
+.key.live .lbl { color: #3dd6c6; }
 .key .slash { display: none; }
 .key.on .slash { display: inline; }
 .key.fail { border-color: #5a2226; }

@@ -20,7 +20,7 @@ const KEYS = [
   ['mic', 'Mikro'], ['mute', 'Ton aus'], ['down', 'Leiser'], ['up', 'Lauter'], ['discord', 'Discord'],
   ['prev', 'Zurück'], ['play', 'Play/Pause'], ['next', 'Weiter'], ['spotify', 'Spotify'], ['cam', 'Cam']
 ];
-const TOAST = { prev: 'Vorheriger Titel', next: 'Nächster Titel', play: 'Play/Pause', discord: 'Discord wird geöffnet', spotify: 'Spotify wird geöffnet', shot: 'Screenshot gespeichert', cam: 'Discord-Kamera an/aus' };
+const TOAST = { prev: 'Vorheriger Titel', next: 'Nächster Titel', play: 'Play/Pause', discord: 'Discord wird geöffnet', spotify: 'Spotify wird geöffnet', shot: 'Screenshot gespeichert' };
 
 const $ = id => document.getElementById(id);
 $('grid').innerHTML = KEYS.map(([a, l]) => '<div class="key" data-a="' + a + '">' + I[a] + '<span class="lbl">' + l + '</span></div>').join('');
@@ -43,6 +43,9 @@ function show(st, ms) {
   mic.querySelector('.lbl').textContent = st.mic ? 'Stumm' : 'Mikro';
   mute.classList.toggle('on', !!st.muted);
   mute.querySelector('.lbl').textContent = st.muted ? 'Ton an' : 'Ton aus';
+  const cam = document.querySelector('[data-a="cam"]');
+  cam.classList.toggle('live', st.cam === true);
+  cam.querySelector('.lbl').textContent = st.cam === true ? 'Cam an' : st.cam === false ? 'Cam aus' : 'Cam';
 }
 
 async function call(method, url) {
