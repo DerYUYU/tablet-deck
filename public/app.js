@@ -127,6 +127,7 @@ const mmss = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart
 let coverKey = null;
 function renderMedia(m) {
   const np = $('np');
+  np.classList.add('ready');
   np.classList.toggle('off', !m.on);
   if (!m.on) return;
   np.classList.toggle('paused', !m.playing);
@@ -176,6 +177,17 @@ document.querySelectorAll('.key').forEach(key => {
   });
   ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => key.addEventListener(ev, () => key.classList.remove('down')));
 });
+
+// Spotify zu: Knopf oben rechts öffnet Spotify
+$('spo').addEventListener('pointerdown', async e => {
+  if (asleep) return;
+  e.preventDefault();
+  const b = $('spo'); b.classList.add('down');
+  const r = await call('POST', '/api/action/spotify');
+  b.classList.toggle('fail', !r.ok);
+  if (!r.ok) say('Fehler: Spotify ließ sich nicht öffnen');
+});
+['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => $('spo').addEventListener(ev, () => $('spo').classList.remove('down')));
 
 // ---------- Schlafmodus ----------
 let asleep = false, lastTouch = Date.now();
