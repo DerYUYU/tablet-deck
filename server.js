@@ -77,8 +77,10 @@ const ACTIONS = {
   // ohne Discord-Fenster Rückfall auf die Tastenbelegung Strg+Alt+Umschalt+C
   cam: () => cmd('cam'),
   // Discord: Stummschalten und Ein-/Ausgabe deaktivieren, ebenfalls direkt über die Knöpfe im Sprachfeld
-  dmute: () => cmd('dmute'),
-  ddeaf: () => cmd('ddeaf'),
+  // Mute drückt Discords eigene Tastenbelegung (Ziffernblock +, VK 107), damit sich Discord nicht öffnet (Yilcay, 17.11.); vorher: cmd('dmute')
+  dmute: () => cmd('dkey mute 107'),
+  // Full Mute drückt Discords Tastenbelegung (Entf, VK 46) statt den Knopf im Fenster (Yilcay, 17.11.); vorher: cmd('ddeaf')
+  ddeaf: () => cmd('dkey deaf 46'),
   discord: () => { launch(path.join(process.env.LOCALAPPDATA, 'Discord', 'Update.exe'), ['--processStart', 'Discord.exe']); return cmd('state'); },
   spotify: () => { launch('explorer.exe', ['spotify:']); return cmd('state'); },
   // Tipp auf das Limits-Feld: offenes Pane-Fenster nach vorne holen, sonst Pane starten

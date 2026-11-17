@@ -165,7 +165,55 @@ function DiscordButton($k) {
   $w = DiscordWindow; if (-not $w) { return $null }
   return $w.FindFirst($DESC, $PANEL[$k])
 }
+# Discord speichert Mute und Full Mute sofort in seinem Local Storage (LevelDB-Log, Eintrag MediaEngineStore).
+# Das geht auch, wenn das Fenster im Hintergrund liegt; das Fenster gibt seine Knoepfe dann nicht heraus.
+# Gelesen wird nur das Ende der Log-Datei; ohne Treffer gilt der zuletzt gelesene Wert (17.11.2026).
+$LEVELDB = Join-Path $env:APPDATA 'discord\Local Storage\leveldb'
+$script:stored = $null
+function DiscordStored {
+  foreach ($f in Get-ChildItem $LEVELDB -Filter *.log -ErrorAction SilentlyContinue) {
+    try {
+      $fs = [IO.File]::Open($f.FullName, 'Open', 'Read', 'ReadWrite')
+      try {
+        $n = [Math]::Min($fs.Length, 262144); $null = $fs.Seek(-$n, 'End')
+        $buf = New-Object byte[] $n; $null = $fs.Read($buf, 0, $n)
+      } finally { $fs.Close() }
+      $m = [regex]::Matches([Text.Encoding]::UTF8.GetString($buf), 'MediaEngineStore[\s\S]{0,2000}?"mute":(true|false),"deaf":(true|false)')
+      if ($m.Count) { $x = $m[$m.Count - 1]; $script:stored = @{ mute = $x.Groups[1].Value -eq 'true'; deaf = $x.Groups[2].Value -eq 'true' } }
+    } catch {}
+  }
+  return $script:stored
+}
+# Discord schreibt die Datei erst einige Sekunden spaeter. Nach einem Druck auf dem Tablet gilt deshalb
+# sofort der erwartete Zustand, bis die Datei ihn bestaetigt (hoechstens 15 s).
+$script:pred = @{}
+function DiscordKey($k, [byte]$vk) {
+  $cur = DiscordStored
+  $mute = [bool]($cur -and $cur.mute); $deaf = [bool]($cur -and $cur.deaf)
+  if ($script:pred.ContainsKey('mute')) { $mute = $script:pred.mute.v }
+  if ($script:pred.ContainsKey('deaf')) { $deaf = $script:pred.deaf.v }
+  [DeckAudio]::Key($vk)
+  $bis = (Get-Date).AddSeconds(15)
+  if ($k -eq 'mute') {
+    $script:pred.mute = @{ v = -not $mute; bis = $bis }
+    if ($mute) { $script:pred.deaf = @{ v = $false; bis = $bis } }   # Entmuten hebt auch Full Mute auf
+  } else {
+    $script:pred.deaf = @{ v = -not $deaf; bis = $bis }
+    if (-not $deaf) {
+      $script:muteVorFull = $mute                                    # Discord stellt diesen Zustand beim Aufheben wieder her
+      $script:pred.mute = @{ v = $true; bis = $bis }                 # Full Mute schaltet auch stumm
+    } else {
+      $script:pred.mute = @{ v = [bool]$script:muteVorFull; bis = $bis }
+    }
+  }
+}
 function DiscordState($k) {
+  $st = DiscordStored
+  if ($script:pred.ContainsKey($k)) {
+    $p = $script:pred[$k]
+    if ((Get-Date) -gt $p.bis -or ($st -and [bool]$st[$k] -eq $p.v)) { $script:pred.Remove($k) } else { return $p.v }
+  }
+  if ($st) { return [bool]$st[$k] }
   $b = DiscordButton $k; if (-not $b) { return $null }
   return [bool]($b.GetCurrentPattern($TOGGLE).Current.ToggleState -eq [System.Windows.Automation.ToggleState]::On)
 }
@@ -211,6 +259,7 @@ while ($true) {
       'cam'   { CamToggle }
       'dmute' { DiscordToggle 'mute' }
       'ddeaf' { DiscordToggle 'deaf' }
+      'dkey'  { DiscordKey $p[1] ([byte][int]$p[2]) }
       'front' {
         $w = Get-Process $p[1] -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
         if (-not $w) { throw 'kein Fenster' }
