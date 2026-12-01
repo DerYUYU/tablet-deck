@@ -219,9 +219,56 @@ function startMedia() {
   c.stderr.on('data', d => log('media stderr: ' + d.toString().trim()));
   c.on('exit', () => { media = { on: false }; setTimeout(startMedia, 3000); });
 }
-// TradingView: tv.ps1 schreibt jede Sekunde den Chart als tv.jpg, aber nur solange ein Tablet zuhört.
+// TradingView live: tv.ps1 meldet jede Sekunde, ob TradingView offen oder minimiert ist (Titel mit Kurs).
+// Das Bild selbst nimmt ffmpeg per Windows Graphics Capture über die Grafikkarte auf (auch verdeckt, nicht minimiert)
+// und liefert es als MJPEG-Strom; /api/tvstream reicht ihn ans Tablet weiter. Alles läuft nur, solange ein Tablet zuhört.
 // Ist TradingView zu oder minimiert, zeigt das Deck wieder die Medientasten.
-const TV_JPG = path.join(ROOT, 'tv.jpg');
+const FFMPEG = process.env.DECK_FFMPEG || path.join(process.env.LOCALAPPDATA, 'Microsoft', 'WinGet', 'Links', 'ffmpeg.exe');
+const TV_FPS = 15, TV_W = 1600;
+// Chart-Ausschnitt im TradingView-Fenster (gemessen 01.12. bei maximiertem Fenster 2560 x 1392, Watchlist rechts offen):
+// links Zeichenleiste, oben Leisten, rechts Preisliste und Symbole, unten Zeitleiste
+const TV_CROP = { left: 56, top: 76, right: 250, bottom: 60 };
+const tvStreams = new Set();
+let tvFrame = null, ffProc = null, ffStarted = 0, ffBuf = Buffer.alloc(0);
+function tvSend(res, frame) {
+  if (res.writableLength > 2 * 1024 * 1024) return;   // Tablet kommt nicht hinterher: Bild auslassen statt stauen
+  res.write('--deckframe\r\nContent-Type: image/jpeg\r\nContent-Length: ' + frame.length + '\r\n\r\n');
+  res.write(frame); res.write('\r\n');
+}
+function tvPush(frame) {
+  tvFrame = frame;
+  for (const res of tvStreams) tvSend(res, frame);
+}
+function ffRun(want) {
+  if (want && !ffProc && Date.now() - ffStarted > 3000) {
+    ffStarted = Date.now(); ffBuf = Buffer.alloc(0);
+    const src = 'gfxcapture=window_exe=(?i)tradingview.exe:capture_cursor=0:max_framerate=' + TV_FPS +
+      ':crop_left=' + TV_CROP.left + ':crop_top=' + TV_CROP.top + ':crop_right=' + TV_CROP.right + ':crop_bottom=' + TV_CROP.bottom +
+      ',hwdownload,format=bgra,scale=' + TV_W + ':-2';
+    const c = ffProc = spawn(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-filter_complex', src,
+      '-c:v', 'mjpeg', '-q:v', '5', '-pix_fmt', 'yuvj420p', '-f', 'mpjpeg', '-'], { windowsHide: true });
+    // mpjpeg: je Bild ein Kopf mit Content-Length, danach die JPEG-Daten
+    c.stdout.on('data', d => {
+      ffBuf = Buffer.concat([ffBuf, d]);
+      for (;;) {
+        const h = ffBuf.indexOf('\r\n\r\n');
+        if (h < 0) break;
+        const m = /Content-Length:\s*(\d+)/i.exec(ffBuf.subarray(0, h).toString('latin1'));
+        if (!m) { ffBuf = ffBuf.subarray(h + 4); continue; }
+        const len = +m[1];
+        if (ffBuf.length < h + 4 + len) break;
+        tvPush(Buffer.from(ffBuf.subarray(h + 4, h + 4 + len)));
+        ffBuf = ffBuf.subarray(h + 4 + len);
+      }
+    });
+    c.stderr.on('data', d => log('ffmpeg: ' + d.toString().trim()));
+    c.on('error', e => log('ffmpeg Start fehlgeschlagen: ' + e.message));
+    c.on('exit', () => { if (ffProc === c) ffProc = null; });
+  } else if (!want && ffProc) {
+    const c = ffProc; ffProc = null; tvFrame = null;
+    c.kill();
+  }
+}
 let tv = { on: false }, tvProc = null;
 function tvRun(want) {
   if (want && !tvProc) {
@@ -244,6 +291,7 @@ function watchSys() {
   setInterval(() => {
     sampleCpu(); sampleGpu();
     tvRun(clients.size > 0);
+    ffRun(clients.size > 0 && tv.on && !tv.min);
     const msg = 'data: ' + JSON.stringify({ sys, media, tv }) + '\n\n';
     for (const res of clients) res.write(msg);
   }, 1000);
@@ -264,7 +312,13 @@ const server = http.createServer(async (req, res) => {
   try {
     if (url.pathname === '/api/state' && req.method === 'GET') return send(res, 200, await cmd('state'));
     if (url.pathname === '/api/ping') return send(res, 200, { ok: true });
-    if (url.pathname === '/api/tv') return fs.readFile(TV_JPG, (err, data) => err ? send(res, 404, { error: 'kein Bild' }) : send(res, 200, data, 'image/jpeg'));
+    if (url.pathname === '/api/tvstream' && req.method === 'GET') {
+      res.writeHead(200, { 'Content-Type': 'multipart/x-mixed-replace; boundary=deckframe', 'Cache-Control': 'no-store', Connection: 'keep-alive' });
+      tvStreams.add(res);
+      if (tvFrame) tvSend(res, tvFrame);   // sofort das letzte Bild, nicht erst auf das nächste warten
+      req.on('close', () => tvStreams.delete(res));
+      return;
+    }
     if (url.pathname === '/api/cover') return fs.readFile(COVER, (err, data) => err ? send(res, 404, { error: 'kein Cover' }) : send(res, 200, data, 'image/png'));
     if (url.pathname === '/api/events' && req.method === 'GET') {
       // Server-Sent Events: Limits sofort bei jeder Änderung, dazu ein Lebenszeichen alle 5 s

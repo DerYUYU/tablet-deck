@@ -143,28 +143,35 @@ function renderMedia(m) {
 }
 
 // ---------- TradingView live ----------
-let tvKey = null;
+// Videostrom (MJPEG) vom PC; immer nur ein Bild-Element hängt am Strom: das Feld oder das Vollbild
+let tvLive = false;
+function stream(el, on, fresh) {
+  if (el.dataset.s && (!on || fresh)) { el.removeAttribute('src'); delete el.dataset.s; }
+  if (on && !el.dataset.s) { el.src = '/api/tvstream?' + Date.now(); el.dataset.s = '1'; }
+}
+function tvStreams(fresh) {
+  const full = document.body.classList.contains('tvopen');
+  stream($('tv-img'), tvLive && !full, fresh);
+  stream($('tvf-img'), tvLive && full, fresh);
+}
 function tvFull(open) {
-  document.body.classList.toggle('tvopen', open);
-  if (open && tvKey) $('tvf-img').src = '/api/tv?k=' + tvKey;
+  document.body.classList.toggle('tvopen', open && tvLive);
+  tvStreams();
 }
 function renderTv(t) {
-  if (t.fail) return;                       // eine misslungene Aufnahme: letztes Bild stehen lassen
-  const live = !!(t.on && !t.min && t.key);
+  const live = !!(t.on && !t.min);
+  if (live) $('tv-title').textContent = $('tvf-title').textContent = t.title || 'TradingView';
+  if (live === tvLive) return;
+  tvLive = live;
   document.body.classList.toggle('tv', live);
-  if (!live) { tvKey = null; tvFull(false); return; }
-  $('tv-title').textContent = $('tvf-title').textContent = t.title || 'TradingView';
-  if (t.key === tvKey) return;
-  tvKey = t.key;
-  const src = '/api/tv?k=' + t.key;
-  $('tv-img').src = src;
-  if (document.body.classList.contains('tvopen')) $('tvf-img').src = src;
+  if (!live) document.body.classList.remove('tvopen');
+  tvStreams(true);
 }
 
 function listen() {
   const es = new EventSource('/api/events');
   es.onmessage = e => { contact(true); try { const d = JSON.parse(e.data); if (d.limits) { limits = d.limits; renderLimits(); } if (d.sys) renderSys(d.sys); if (d.media) renderMedia(d.media); if (d.tv) renderTv(d.tv); } catch {} };
-  es.onopen = () => contact(true);
+  es.onopen = () => { contact(true); tvStreams(true); };   // nach einem Server-Neustart den Videostrom neu holen
   // Lebenszeichen kommen als Kommentar und lösen kein Ereignis aus; die Abfrage unten hält die Verbindung im Blick
 }
 listen();
