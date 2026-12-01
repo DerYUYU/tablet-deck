@@ -17,8 +17,11 @@ const I = {
 // Raster 5 x 2, links oben nach rechts unten. Die Limits-Taste ist doppelt breit (ersetzt Leiser und Lauter).
 const KEYS = [
   ['dmute', 'Mute'], ['ddeaf', 'Full Mute'], ['cam', 'Cam'], ['discord', 'Discord'], ['panepos', 'Pane'],
-  ['limits'], ['prev', 'Zurück'], ['play', 'Play/Pause'], ['next', 'Weiter']
+  ['limits'], ['prev', 'Zurück'], ['play', 'Play/Pause'], ['next', 'Weiter'], ['tv']
 ];
+// Läuft TradingView (nicht minimiert), ersetzt das Chart-Feld die drei Medientasten und die obere Reihe wird flach
+// (Entwurf C, 01.12.); Tipp darauf = Vollbild, lang drücken = TradingView am PC nach vorne. Sonst Deck wie gehabt.
+const TV_HOLD = 600;   // ms bis „lang gedrückt“
 const TOAST = {};   // keine Info-Pop-ups (Yilcay, 14.11.); Fehler werden weiter angezeigt
 
 const $ = id => document.getElementById(id);
@@ -26,6 +29,8 @@ const limitRows = '<div class="lrow" data-k="five_hour"><span class="ln">5h</spa
                   '<div class="lrow" data-k="seven_day"><span class="ln">Woche</span><i><b></b></i><span class="lp">–</span><span class="lr"></span></div>';
 $('grid').innerHTML = KEYS.map(([a, l]) => a === 'limits'
   ? '<div class="key limits" data-a="limits"><div class="lhead">Claude-Limits <span id="lage"></span></div>' + limitRows + '</div>'
+  : a === 'tv'
+  ? '<div class="key tvkey" data-a="tv"><img id="tv-img" alt=""><span class="tvpill"><span class="tvdot"></span><span id="tv-title">TradingView</span></span></div>'
   : '<div class="key" data-a="' + a + '">' + I[a] + '<span class="lbl">' + l + '</span></div>').join('');
 $('sleepinfo').innerHTML = limitRows;
 
@@ -38,7 +43,7 @@ function say(s) {
 // ---------- Uhr rechts oben ----------
 function tick() {
   const n = new Date();
-  $('time').textContent = n.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+  $('time').textContent = $('tvf-time').textContent = n.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
   $('date').textContent = n.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' });
 }
 tick(); setInterval(tick, 1000);
@@ -137,9 +142,28 @@ function renderMedia(m) {
   $('np-sub').textContent = (m.artist ? m.artist + ' · ' : '') + (m.dur > 0 ? mmss(m.pos) + ' / ' + mmss(m.dur) : '') + (m.playing ? '' : ' · Pause');
 }
 
+// ---------- TradingView live ----------
+let tvKey = null;
+function tvFull(open) {
+  document.body.classList.toggle('tvopen', open);
+  if (open && tvKey) $('tvf-img').src = '/api/tv?k=' + tvKey;
+}
+function renderTv(t) {
+  if (t.fail) return;                       // eine misslungene Aufnahme: letztes Bild stehen lassen
+  const live = !!(t.on && !t.min && t.key);
+  document.body.classList.toggle('tv', live);
+  if (!live) { tvKey = null; tvFull(false); return; }
+  $('tv-title').textContent = $('tvf-title').textContent = t.title || 'TradingView';
+  if (t.key === tvKey) return;
+  tvKey = t.key;
+  const src = '/api/tv?k=' + t.key;
+  $('tv-img').src = src;
+  if (document.body.classList.contains('tvopen')) $('tvf-img').src = src;
+}
+
 function listen() {
   const es = new EventSource('/api/events');
-  es.onmessage = e => { contact(true); try { const d = JSON.parse(e.data); if (d.limits) { limits = d.limits; renderLimits(); } if (d.sys) renderSys(d.sys); if (d.media) renderMedia(d.media); } catch {} };
+  es.onmessage = e => { contact(true); try { const d = JSON.parse(e.data); if (d.limits) { limits = d.limits; renderLimits(); } if (d.sys) renderSys(d.sys); if (d.media) renderMedia(d.media); if (d.tv) renderTv(d.tv); } catch {} };
   es.onopen = () => contact(true);
   // Lebenszeichen kommen als Kommentar und lösen kein Ereignis aus; die Abfrage unten hält die Verbindung im Blick
 }
@@ -156,6 +180,7 @@ document.querySelectorAll('.key').forEach(key => {
     else if (r.st && r.st.placed === false) say('Zweiter Monitor nicht da, nur nach vorne geholt');
     show(r.st, r.ms);
   }
+  if (a === 'tv') { tvPress(key, () => tvFull(true), key); return; }
   if (a === 'panepos') {
     // Tippen: Pane an die gemerkte Stelle. 1 s halten: aktuelle Stelle merken.
     let timer = null;
@@ -177,6 +202,24 @@ document.querySelectorAll('.key').forEach(key => {
   });
   ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => key.addEventListener(ev, () => key.classList.remove('down')));
 });
+
+// Chart-Feld und Vollbild: kurz tippen = onTap, lang drücken = TradingView am PC nach vorne
+function tvPress(el, onTap, mark) {
+  let timer = null;
+  el.addEventListener('pointerdown', e => {
+    if (asleep) return;
+    e.preventDefault();
+    mark.classList.add('down', 'holding');
+    timer = setTimeout(async () => {
+      timer = null; mark.classList.remove('down', 'holding');
+      const r = await call('POST', '/api/action/tvfront');
+      if (r.st && r.st.error) say('Fehler: ' + r.st.error);
+    }, TV_HOLD);
+  });
+  el.addEventListener('pointerup', () => { mark.classList.remove('down', 'holding'); if (timer) { clearTimeout(timer); timer = null; onTap(); } });
+  ['pointerleave', 'pointercancel'].forEach(ev => el.addEventListener(ev, () => { mark.classList.remove('down', 'holding'); clearTimeout(timer); timer = null; }));
+}
+tvPress($('tvfull'), () => tvFull(false), $('tvf-bar'));
 
 // Spotify zu: Knopf oben rechts öffnet Spotify
 $('spo').addEventListener('pointerdown', async e => {

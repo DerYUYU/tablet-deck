@@ -87,3 +87,22 @@ body.offline .offline-cover { display: block; }
 .key.holding { position: relative; overflow: hidden; }
 .key.holding::after { content: ''; position: absolute; left: 0; bottom: 0; height: .5vw; width: 100%; background: #3dd6c6; transform-origin: left; animation: hold 1s linear forwards; }
 @keyframes hold { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+/* TradingView live (Entwurf C mit Vollbild B, 01.12.): nur solange TradingView offen und nicht minimiert ist */
+.key.tvkey { display: none; position: relative; overflow: hidden; padding: 0; }
+body.tv .grid { grid-template-rows: 1fr 3fr; }
+body.tv .key[data-a="prev"], body.tv .key[data-a="play"], body.tv .key[data-a="next"] { display: none; }
+body.tv .key.tvkey { display: block; grid-column: span 3; }
+.tvkey img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 100% 50%; }
+.tvkey.down { transform: none; }
+.tvkey.holding::after { animation-duration: .6s; }
+.tvf-bar.holding::after { content: ''; position: absolute; left: 0; bottom: 0; height: .4vw; width: 100%; background: #3dd6c6; transform-origin: left; animation: hold .6s linear forwards; }
+.tvpill { position: absolute; left: 1.2vw; top: 1.1vw; display: inline-flex; align-items: center; gap: .7vw; padding: .5vw 1.3vw .5vw 1vw; border-radius: 3vw; background: rgba(14, 15, 18, .88); font-size: 1.35vw; font-weight: 600; color: #e7e9ee; font-variant-numeric: tabular-nums; }
+.tvdot { width: .8vw; height: .8vw; border-radius: 50%; background: #26a69a; }
+.tvfull { position: fixed; inset: 0; z-index: 5; background: #0e0f12; display: none; }
+body.tvopen .tvfull { display: block; }
+.tvf-bar { position: absolute; left: 0; right: 0; top: 0; height: 4.2vw; display: flex; align-items: center; gap: 2vw; padding: 0 2vw; overflow: hidden; }
+.tvf-bar .tvpill { position: static; }
+.tvf-hint { flex: 1; text-align: center; font-size: 1.25vw; color: #8b90a0; }
+.tvf-time { font-size: 2.4vw; font-weight: 500; color: #e7e9ee; font-variant-numeric: tabular-nums; }
+.tvfull img { position: absolute; left: 0; right: 0; top: 4.2vw; bottom: 0; width: 100%; height: calc(100% - 4.2vw); object-fit: cover; object-position: 100% 50%; }

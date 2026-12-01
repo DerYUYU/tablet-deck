@@ -83,6 +83,8 @@ const ACTIONS = {
   ddeaf: () => cmd('dkey deaf 46'),
   discord: () => { launch(path.join(process.env.LOCALAPPDATA, 'Discord', 'Update.exe'), ['--processStart', 'Discord.exe']); return cmd('state'); },
   spotify: () => { launch('explorer.exe', ['spotify:']); return cmd('state'); },
+  // langer Druck auf das Chart-Feld: TradingView am PC nach vorne holen
+  tvfront: () => cmd('front TradingView'),
   // Tipp auf das Limits-Feld: offenes Pane-Fenster nach vorne holen, sonst Pane starten
   pane: async () => {
     const r = await cmd('front Pane');
@@ -217,11 +219,32 @@ function startMedia() {
   c.stderr.on('data', d => log('media stderr: ' + d.toString().trim()));
   c.on('exit', () => { media = { on: false }; setTimeout(startMedia, 3000); });
 }
+// TradingView: tv.ps1 schreibt jede Sekunde den Chart als tv.jpg, aber nur solange ein Tablet zuhört.
+// Ist TradingView zu oder minimiert, zeigt das Deck wieder die Medientasten.
+const TV_JPG = path.join(ROOT, 'tv.jpg');
+let tv = { on: false }, tvProc = null;
+function tvRun(want) {
+  if (want && !tvProc) {
+    const c = tvProc = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(ROOT, 'tv.ps1'), '-ParentPid', String(process.pid)], { windowsHide: true });
+    let b = '';
+    c.stdout.on('data', d => {
+      b += d.toString('utf8');
+      let i;
+      while ((i = b.indexOf('\n')) >= 0) { const l = b.slice(0, i).trim(); b = b.slice(i + 1); try { if (l) tv = JSON.parse(l); } catch {} }
+    });
+    c.stderr.on('data', d => log('tv stderr: ' + d.toString().trim()));
+    c.on('exit', () => { if (tvProc === c) { tvProc = null; tv = { on: false }; } });
+  } else if (!want && tvProc) {
+    const c = tvProc; tvProc = null; tv = { on: false };
+    c.kill();
+  }
+}
 function watchSys() {
   startMedia();
   setInterval(() => {
     sampleCpu(); sampleGpu();
-    const msg = 'data: ' + JSON.stringify({ sys, media }) + '\n\n';
+    tvRun(clients.size > 0);
+    const msg = 'data: ' + JSON.stringify({ sys, media, tv }) + '\n\n';
     for (const res of clients) res.write(msg);
   }, 1000);
 }
@@ -241,6 +264,7 @@ const server = http.createServer(async (req, res) => {
   try {
     if (url.pathname === '/api/state' && req.method === 'GET') return send(res, 200, await cmd('state'));
     if (url.pathname === '/api/ping') return send(res, 200, { ok: true });
+    if (url.pathname === '/api/tv') return fs.readFile(TV_JPG, (err, data) => err ? send(res, 404, { error: 'kein Bild' }) : send(res, 200, data, 'image/jpeg'));
     if (url.pathname === '/api/cover') return fs.readFile(COVER, (err, data) => err ? send(res, 404, { error: 'kein Cover' }) : send(res, 200, data, 'image/png'));
     if (url.pathname === '/api/events' && req.method === 'GET') {
       // Server-Sent Events: Limits sofort bei jeder Änderung, dazu ein Lebenszeichen alle 5 s
