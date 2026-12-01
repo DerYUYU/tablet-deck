@@ -153,7 +153,26 @@ function tvStreams(fresh) {
   const full = document.body.classList.contains('tvopen');
   stream($('tv-img'), tvLive && !full, fresh);
   stream($('tvf-img'), tvLive && full, fresh);
+  keepBright(tvLive && full);
 }
+// Am Kabel dimmt Android nach 15 s ohne Berührung. Im TradingView-Vollbild hält eine Wake Lock den Bildschirm hell
+// (Yilcay, 01.12.); außerhalb darf er wieder dimmen.
+let wakeLock = null, wantBright = false;
+async function keepBright(on) {
+  wantBright = on;
+  if (on && !wakeLock && 'wakeLock' in navigator) {
+    try {
+      wakeLock = await navigator.wakeLock.request('screen');
+      wakeLock.addEventListener('release', () => { wakeLock = null; });
+      if (!wantBright) keepBright(false);   // inzwischen wieder geschlossen
+    } catch { wakeLock = null; }
+  } else if (!on && wakeLock) {
+    const w = wakeLock; wakeLock = null;
+    w.release().catch(() => {});
+  }
+}
+// Chrome gibt die Wake Lock ab, sobald die Seite verdeckt ist; beim Zurückkommen neu holen
+document.addEventListener('visibilitychange', () => { if (!document.hidden && wantBright) keepBright(true); });
 function tvFull(open) {
   document.body.classList.toggle('tvopen', open && tvLive);
   tvStreams();
