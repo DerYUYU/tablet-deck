@@ -44,4 +44,4 @@ In `public/app.js` die Liste `KEYS` (Reihenfolge links oben nach rechts unten) u
 - Android Platform-Tools (`adb`) per `winget install Google.PlatformTools`; Pfad in `server.js` oder über die Umgebungsvariable `DECK_ADB`.
 - Am Tablet USB-Debugging an, dieser PC dauerhaft zugelassen.
 - Für TradingView live: `ffmpeg` mit `gfxcapture` (Standardpfad der WinGet-Verknüpfung, sonst Umgebungsvariable `DECK_FFMPEG`).
-- Für die GPU-Anzeige: `nvidia-smi` (gehört zum Nvidia-Treiber).
+- Für die GPU-Anzeige: `nvidia-smi` (gehört zum Nvidia-Treiber). Der Server startet es als einen dauerhaften Prozess (`--loop-ms=1000`), solange ein Tablet zuhört; stirbt er, folgt nach 5 Sekunden ein neuer Start.

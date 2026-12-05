@@ -198,13 +198,40 @@ function sampleCpu() {
   sys.cpu = total > 0 ? Math.round(busy / total * 100) : null;
   sys.ram = { used: +((os.totalmem() - os.freemem()) / 2 ** 30).toFixed(1), total: Math.round(os.totalmem() / 2 ** 30) };
 }
-function sampleGpu() {
-  execFile('nvidia-smi', ['--query-gpu=utilization.gpu,temperature.gpu,memory.used,memory.total', '--format=csv,noheader,nounits'],
-    { windowsHide: true, timeout: 2000 }, (err, out) => {
-      const [util, temp, used, total] = err ? [] : String(out).split(',').map(Number);
-      sys.gpu = util >= 0 ? { util, temp, vram: +(used / 1024).toFixed(1), vramTotal: Math.round(total / 1024) } : null;
-    });
+// Ein dauerhafter nvidia-smi-Prozess (--loop-ms=1000) statt jede Sekunde ein neuer; läuft nur, solange ein Tablet zuhört.
+// Stirbt er oder fehlt nvidia-smi, gibt es nach 5 Sekunden einen neuen Versuch, die GPU-Werte sind bis dahin leer.
+function parseGpuLine(line) {
+  const [util, temp, used, total] = String(line).split(',').map(Number);
+  return util >= 0 ? { util, temp, vram: +(used / 1024).toFixed(1), vramTotal: Math.round(total / 1024) } : null;
 }
+// liest Zeilen aus einem Datenstrom; der letzte gültige Wert landet in sys.gpu
+function gpuReader() {
+  let b = '';
+  return d => {
+    b += d.toString('utf8');
+    let i;
+    while ((i = b.indexOf('\n')) >= 0) { const l = b.slice(0, i).trim(); b = b.slice(i + 1); if (l) sys.gpu = parseGpuLine(l); }
+  };
+}
+let gpuProc = null, gpuStarted = 0;
+function gpuRun(want) {
+  if (want && !gpuProc && Date.now() - gpuStarted >= 5000) {
+    gpuStarted = Date.now();
+    let c;
+    try {
+      c = gpuProc = spawn('nvidia-smi', ['--query-gpu=utilization.gpu,temperature.gpu,memory.used,memory.total', '--format=csv,noheader,nounits', '--loop-ms=1000'], { windowsHide: true });
+    } catch (e) { gpuProc = null; sys.gpu = null; log('nvidia-smi Start fehlgeschlagen: ' + e.message); return; }
+    c.stdout.on('data', gpuReader());
+    c.stderr.on('data', () => {});
+    c.on('error', e => log('nvidia-smi: ' + e.message));
+    c.on('exit', () => { if (gpuProc === c) { gpuProc = null; sys.gpu = null; } });
+  } else if (!want && gpuProc) {
+    const c = gpuProc; gpuProc = null; sys.gpu = null;
+    c.kill();
+  }
+}
+process.on('exit', () => { if (gpuProc) try { gpuProc.kill(); } catch {} });
+for (const s of ['SIGINT', 'SIGTERM', 'SIGBREAK']) process.on(s, () => process.exit(0));
 // Spotify: was gerade läuft, aus media.ps1 (eine Zeile pro Sekunde, Cover als cover.png daneben)
 const COVER = path.join(ROOT, 'cover.png');
 let media = { on: false };
@@ -289,7 +316,8 @@ function tvRun(want) {
 function watchSys() {
   startMedia();
   setInterval(() => {
-    sampleCpu(); sampleGpu();
+    sampleCpu();
+    gpuRun(clients.size > 0);
     tvRun(clients.size > 0);
     ffRun(clients.size > 0 && tv.on && !tv.min);
     const msg = 'data: ' + JSON.stringify({ sys, media, tv }) + '\n\n';
