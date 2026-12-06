@@ -3,7 +3,7 @@
 html, body { margin: 0; height: 100%; background: #0e0f12; overflow: hidden; }
 body { font-family: "Segoe UI", Roboto, system-ui, sans-serif; color: #e7e9ee; user-select: none; -webkit-user-select: none; touch-action: none; }
 .deck { position: fixed; inset: 0; display: flex; flex-direction: column; }
-.bar { display: flex; align-items: center; gap: 2vw; padding: 2vw 3vw 0; font-size: 1.5vw; color: #6f7483; }
+.bar { display: flex; align-items: center; gap: 1.5vw; padding: 2vw 3vw 0; font-size: 1.5vw; color: #6f7483; }
 .dot { width: .9vw; height: .9vw; border-radius: 50%; display: inline-block; margin-right: .7vw; vertical-align: middle; background: #6f7483; }
 .ok .dot { background: #3dd6c6; }
 .bad .dot { background: #ff5a5f; }
@@ -11,7 +11,7 @@ body { font-family: "Segoe UI", Roboto, system-ui, sans-serif; color: #e7e9ee; u
 .clock { margin-left: auto; display: flex; align-items: baseline; gap: 1.2vw; }
 .bar { white-space: nowrap; } #conn, .clock { flex: none; }
 /* PC-Werte zwischen Verbindung und Uhr: vier ruhige Blöcke mit Name, Zahl und schmalem Balken */
-.sys { flex: none; display: flex; align-items: center; gap: 3vw; margin-left: 1vw; font-variant-numeric: tabular-nums; }
+.sys { flex: none; display: flex; align-items: center; gap: 1.8vw; margin-left: .5vw; font-variant-numeric: tabular-nums; }
 /* Spotify oben rechts: Cover des laufenden Lieds, Titel, Interpret und Zeit */
 .np { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: flex-end; gap: 1.1vw; }
 .np.off img, .np.off .np-t { display: none; }
@@ -28,9 +28,19 @@ body { font-family: "Segoe UI", Roboto, system-ui, sans-serif; color: #e7e9ee; u
 #np-title { font-size: 1.35vw; color: #e7e9ee; }
 #np-sub { font-size: 1.1vw; color: #6f7483; font-variant-numeric: tabular-nums; }
 .np.paused img { opacity: .45; } .np.paused #np-title { color: #8b90a0; }
+/* AirPods-Akku links neben Spotify: L und R in 10-%-Stufen, darunter das Case mit Alter des Werts */
+.ap { display: none; align-items: center; gap: .6vw; flex: none; padding-left: 1.3vw; border-left: 1px solid #2c2f37; font-variant-numeric: tabular-nums; }
+.ap.on { display: flex; }
+.ap svg { width: 2.4vw; height: 2.4vw; color: #8b90a0; flex: none; }
+.ap-t { display: flex; flex-direction: column; gap: .35vw; line-height: 1.1; }
+.ap-pods { font-size: 1.35vw; color: #e7e9ee; display: flex; align-items: baseline; gap: .45vw; }
+.ap-pods b { font-weight: 400; font-size: 1.05vw; color: #6f7483; }
+.ap-pods b + span { margin-right: .5vw; } .ap-pods small, .ap-case small { font-size: .9vw; color: #6f7483; margin-left: .15vw; }
+.ap-case { font-size: 1.1vw; color: #6f7483; }
+.ap .w { color: #ffb454; } .ap .r { color: #ff8a8e; } .ap .ch::after { content: " ⚡"; color: #3dd6c6; }
 .vsep { width: 1px; height: 3vw; background: #2c2f37; flex: none; }
 .sys.empty { visibility: hidden; }
-.st { width: 10vw; display: grid; grid-template-columns: 1fr auto; align-items: baseline; row-gap: .55vw; }
+.st { width: 9vw; display: grid; grid-template-columns: 1fr auto; align-items: baseline; row-gap: .55vw; }
 .st .sl { font-size: 1.1vw; color: #6f7483; letter-spacing: .08em; }
 .st .sl em { font-style: normal; letter-spacing: 0; color: #8b90a0; margin-left: .5vw; }
 .st .sv { font-size: 1.6vw; color: #e7e9ee; font-weight: 500; text-align: right; }

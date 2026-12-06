@@ -313,14 +313,54 @@ function tvRun(want) {
     c.kill();
   }
 }
+// AirPods-Akku: tools/apscan.exe lauscht auf die Bluetooth-Werbung der AirPods (eine JSON-Zeile je Änderung).
+// Läuft nur, solange ein Tablet zuhört; fehlt die exe, wird sie einmal mit tools/apscan-bauen.cmd gebaut.
+// Das Case hat kein eigenes Bluetooth: seinen Stand senden die Ohrhörer nur, solange einer im offenen Case liegt.
+// Deshalb bleibt der letzte Case-Wert mit Zeitpunkt (cAt) stehen, das Deck zeigt sein Alter.
+const APSCAN = path.join(ROOT, 'tools', 'apscan.exe');
+let ap = null, apProc = null, apStarted = 0, apBuilt = false;
+function apRun(want) {
+  if (want && !apProc && Date.now() - apStarted >= 10000) {
+    apStarted = Date.now();
+    if (!fs.existsSync(APSCAN)) {
+      if (apBuilt) return;
+      apBuilt = true;
+      execFile('cmd.exe', ['/c', path.join(ROOT, 'tools', 'apscan-bauen.cmd')], { windowsHide: true }, e => log(e ? 'apscan bauen: ' + e.message : 'apscan gebaut'));
+      return;
+    }
+    const c = apProc = spawn(APSCAN, [String(process.pid)], { windowsHide: true });
+    let b = '';
+    c.stdout.on('data', d => {
+      b += d.toString('utf8');
+      let i;
+      while ((i = b.indexOf('\n')) >= 0) {
+        const l = b.slice(0, i).trim(); b = b.slice(i + 1);
+        try {
+          if (!l) continue;
+          const n = JSON.parse(l), now = Date.now();
+          if (n.c === null && ap && ap.c !== null) { n.c = ap.c; n.cc = ap.cc; n.cAt = ap.cAt; } else if (n.c !== null) n.cAt = now;
+          n.at = now; ap = n;
+        } catch {}
+      }
+    });
+    c.stderr.on('data', d => log('apscan: ' + d.toString().trim()));
+    c.on('error', e => log('apscan: ' + e.message));
+    c.on('exit', () => { if (apProc === c) apProc = null; });
+  } else if (!want && apProc) {
+    const c = apProc; apProc = null;
+    c.kill();
+  }
+}
+process.on('exit', () => { if (apProc) try { apProc.kill(); } catch {} });
 function watchSys() {
   startMedia();
   setInterval(() => {
     sampleCpu();
     gpuRun(clients.size > 0);
     tvRun(clients.size > 0);
+    apRun(clients.size > 0);
     ffRun(clients.size > 0 && tv.on && !tv.min);
-    const msg = 'data: ' + JSON.stringify({ sys, media, tv }) + '\n\n';
+    const msg = 'data: ' + JSON.stringify({ sys, media, tv, ap: ap && Date.now() - ap.at < 90000 ? ap : null }) + '\n\n';
     for (const res of clients) res.write(msg);
   }, 1000);
 }

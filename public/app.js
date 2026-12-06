@@ -142,6 +142,24 @@ function renderMedia(m) {
   $('np-sub').textContent = (m.artist ? m.artist + ' · ' : '') + (m.dur > 0 ? mmss(m.pos) + ' / ' + mmss(m.dur) : '') + (m.playing ? '' : ' · Pause');
 }
 
+// ---------- AirPods links neben Spotify ----------
+// Werte in 10-%-Stufen aus der Bluetooth-Werbung; Case nur bekannt, wenn ein Ohrhörer im offenen Case lag
+const apLvl = v => v === null ? '' : v <= 10 ? 'r' : v <= 20 ? 'w' : '';
+function apVal(id, v, charging) {
+  const e = $(id); e.innerHTML = v === null ? '–' : v + '<small>%</small>';
+  e.className = (apLvl(v) + (charging ? ' ch' : '')).trim();
+}
+function renderAp(a) {
+  $('ap').classList.toggle('on', !!a);
+  if (!a) return;
+  apVal('ap-l', a.l, a.lc); apVal('ap-r', a.r, a.rc);
+  const c = $('ap-case');
+  if (a.c === null || a.c === undefined) { c.textContent = 'Case –'; c.className = 'ap-case'; return; }
+  const alt = Date.now() - a.cAt;
+  c.textContent = 'Case ' + a.c + ' %' + (alt > 180000 ? ' · ' + ago(alt) : '');
+  c.className = 'ap-case ' + apLvl(a.c) + (a.cc ? ' ch' : '');
+}
+
 // ---------- TradingView live ----------
 // Videostrom (MJPEG) vom PC; immer nur ein Bild-Element hängt am Strom: das Feld oder das Vollbild
 let tvLive = false;
@@ -189,7 +207,7 @@ function renderTv(t) {
 
 function listen() {
   const es = new EventSource('/api/events');
-  es.onmessage = e => { contact(true); try { const d = JSON.parse(e.data); if (d.limits) { limits = d.limits; renderLimits(); } if (d.sys) renderSys(d.sys); if (d.media) renderMedia(d.media); if (d.tv) renderTv(d.tv); } catch {} };
+  es.onmessage = e => { contact(true); try { const d = JSON.parse(e.data); if (d.limits) { limits = d.limits; renderLimits(); } if (d.sys) renderSys(d.sys); if (d.media) renderMedia(d.media); if ('ap' in d) renderAp(d.ap); if (d.tv) renderTv(d.tv); } catch {} };
   es.onopen = () => { contact(true); tvStreams(true); };   // nach einem Server-Neustart den Videostrom neu holen
   // Lebenszeichen kommen als Kommentar und lösen kein Ereignis aus; die Abfrage unten hält die Verbindung im Blick
 }
