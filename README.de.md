@@ -2,6 +2,10 @@
 
 Eigenes Stream Deck für das Galaxy Tab A 10.1 (SM-T585) am PC. Design „Graphit“, Raster 5 × 2.
 
+![Das Deck auf dem Tablet: PC-Werte live, Spotify, AirPods-Akku, Claude-Limits; Tipps auf Mute, Cam und Weiter](docs/demo.gif)
+
+<sub>Demo mit ausgedachten Daten (kein echter PC, keine echten Konten oder Songs). Neu erzeugen mit `node tools/demo-gif.mjs`: startet `tools/demo-server.js` auf Port 8797 mit erfundenen Live-Werten, nimmt die Seite mit Playwrights Headless-Chromium-Shell auf und macht daraus mit ffmpeg ein GIF.</sub>
+
 ## So funktioniert es
 
 - `server.js` (Node, keine Abhängigkeiten) läuft nur auf `127.0.0.1:8765`. Aus dem WLAN oder Internet ist er nicht erreichbar.

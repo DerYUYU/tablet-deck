@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Deck-Demo</title>
+<!-- Gezeichnetes Tablet fürs README-GIF; das Deck läuft im iframe in echter Tablet-Auflösung 1280 x 800 -->
+<style>
+  html, body { margin: 0; width: 1440px; height: 960px; overflow: hidden; }
+  body { background: radial-gradient(120% 90% at 30% 20%, #262a35 0%, #15171d 55%, #0b0c10 100%); }
+  .tablet { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    padding: 30px; border-radius: 46px; background: linear-gradient(160deg, #2b2e36, #17181d 60%, #101115);
+    box-shadow: 0 30px 70px rgba(0,0,0,.55), 0 0 0 1px #3a3d46 inset, 0 0 0 2px #0a0b0e; }
+  .cam { position: absolute; left: 50%; top: 13px; width: 7px; height: 7px; margin-left: -3.5px; border-radius: 50%;
+    background: #05060a; box-shadow: 0 0 0 1.5px #2a2d35; }
+  .screen { position: relative; width: 1280px; height: 800px; border-radius: 14px; overflow: hidden; background: #0e0f12;
+    box-shadow: 0 0 0 1px #000; }
+  iframe { display: block; width: 1280px; height: 800px; border: 0; }
+  .tap { position: absolute; width: 64px; height: 64px; margin: -32px 0 0 -32px; border-radius: 50%; pointer-events: none;
+    background: rgba(255,255,255,.28); border: 3px solid rgba(255,255,255,.85); opacity: 0; transform: scale(.4); }
+  .tap.go { animation: tap .7s ease-out forwards; }
+  @keyframes tap { 0% { opacity: 0; transform: scale(.4); } 18% { opacity: 1; transform: scale(.85); }
+                   45% { opacity: .9; transform: scale(1); } 100% { opacity: 0; transform: scale(1.6); } }
+</style>
+</head>
+<body>
+<div class="tablet"><span class="cam"></span><div class="screen"><iframe id="deck" src="/" allow="fullscreen 'none'"></iframe><div class="tap" id="tap"></div></div></div>
+<script>
+// Liefert den Mittelpunkt einer Taste in Seitenkoordinaten und zeichnet den Tipp-Kreis an dieser Stelle
+function keyPoint(a) {
+  const f = document.getElementById('deck');
+  const k = f.contentDocument.querySelector('[data-a="' + a + '"]');
+  if (!k) return null;
+  const r = k.getBoundingClientRect(), o = f.getBoundingClientRect();
+  return { x: Math.round(o.left + r.left + r.width / 2), y: Math.round(o.top + r.top + r.height / 2),
+           sx: Math.round(r.left + r.width / 2), sy: Math.round(r.top + r.height / 2) };
+}
+function showTap(sx, sy) {
+  const t = document.getElementById('tap');
+  t.classList.remove('go'); void t.offsetWidth;
+  t.style.left = sx + 'px'; t.style.top = sy + 'px';
+  t.classList.add('go');
+}
+function deckReady() {
+  const d = document.getElementById('deck').contentDocument;
+  return !!d && !!d.getElementById('sys') && !d.getElementById('sys').classList.contains('empty')
+    && !!d.getElementById('np-cover') && d.getElementById('np-cover').complete && d.getElementById('np-cover').naturalWidth > 0
+    && d.getElementById('ap').classList.contains('on') && d.querySelector('.lp').textContent !== '–';
+}
+</script>
+</body>
+</html>

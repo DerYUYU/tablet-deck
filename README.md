@@ -2,7 +2,9 @@
 
 A self-built stream deck: an old Android tablet (Galaxy Tab A 10.1) on a USB cable becomes a touch control panel for my Windows PC. No app on the tablet, no cloud, no npm dependencies.
 
-![The deck on the tablet](docs/deck.png)
+![The deck on the tablet: live PC stats, Spotify, AirPods battery, Claude usage; taps on Mute, Cam and Next](docs/demo.gif)
+
+<sub>Demo with made-up data (no real PC, accounts or songs). Rebuild it with `node tools/demo-gif.mjs`: it starts `tools/demo-server.js` on port 8797 with fake live values, records the page in Playwright's headless Chromium shell and turns it into a GIF with ffmpeg.</sub>
 
 ## What it does
 
