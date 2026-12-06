@@ -21,6 +21,10 @@ A self-built stream deck: an old Android tablet (Galaxy Tab A 10.1) on a USB cab
 - `tools/apscan.cs` is a tiny C# program (built with the C# compiler that ships with Windows) that listens to Apple's Bluetooth LE advertisements to read the AirPods battery levels and checks whether the AirPods are connected.
 - GPU values come from one long-running `nvidia-smi` process; every helper only runs while a tablet is listening.
 
+## Sibling tool: controller-akku
+
+[`controller-akku/`](controller-akku) is a small Python tray icon for Windows that shows the battery of a PS5 DualSense controller (Bluetooth or USB): a controller glyph with the percentage, red at 20 % or less, green while charging, hidden while no controller is connected. It reacts to Windows device events (`WM_DEVICECHANGE`) and only reads from the controller. Details in its own (German) README.
+
 ## Setup
 
 1. Install Node.js and the Android platform tools (`winget install Google.PlatformTools`), enable USB debugging on the tablet.
