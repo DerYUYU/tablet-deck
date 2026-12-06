@@ -143,7 +143,7 @@ function renderMedia(m) {
 }
 
 // ---------- AirPods links neben Spotify ----------
-// Werte in 10-%-Stufen aus der Bluetooth-Werbung; Case nur bekannt, wenn ein Ohrhörer im offenen Case lag
+// L und R in 10-%-Stufen aus der Bluetooth-Werbung; nur sichtbar, solange die AirPods mit dem PC verbunden sind
 const apLvl = v => v === null ? '' : v <= 10 ? 'r' : v <= 20 ? 'w' : '';
 function apVal(id, v, charging) {
   const e = $(id); e.innerHTML = v === null ? '–' : v + '<small>%</small>';
@@ -153,11 +153,6 @@ function renderAp(a) {
   $('ap').classList.toggle('on', !!a);
   if (!a) return;
   apVal('ap-l', a.l, a.lc); apVal('ap-r', a.r, a.rc);
-  const c = $('ap-case');
-  if (a.c === null || a.c === undefined) { c.textContent = 'Case –'; c.className = 'ap-case'; return; }
-  const alt = Date.now() - a.cAt;
-  c.textContent = 'Case ' + a.c + ' %' + (alt > 180000 ? ' · ' + ago(alt) : '');
-  c.className = 'ap-case ' + apLvl(a.c) + (a.cc ? ' ch' : '');
 }
 
 // ---------- TradingView live ----------

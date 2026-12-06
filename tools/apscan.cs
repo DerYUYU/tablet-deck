@@ -4,9 +4,19 @@
 using System; using System.Diagnostics; using System.Threading;
 using Windows.Devices.Bluetooth.Advertisement;
 using Windows.Storage.Streams;
+using Windows.Devices.Bluetooth; using Windows.Devices.Enumeration; using Windows.Foundation;
 class ApScan {
   static string last = ""; static DateTime lastAt = DateTime.MinValue; static readonly object L = new object();
   static string Wert(int v) { return v >= 0 && v <= 10 ? (v * 10).ToString() : "null"; }
+  static bool Verbunden() {
+    try {
+      var op = DeviceInformation.FindAllAsync(BluetoothDevice.GetDeviceSelectorFromConnectionStatus(BluetoothConnectionStatus.Connected));
+      for (int i = 0; i < 50 && op.Status == AsyncStatus.Started; i++) Thread.Sleep(100);
+      if (op.Status != AsyncStatus.Completed) return false;
+      foreach (var d in op.GetResults()) if (d.Name.IndexOf("AirPods", StringComparison.OrdinalIgnoreCase) >= 0) return true;
+    } catch { }
+    return false;
+  }
   static void Main(string[] args) {
     int parent = args.Length > 0 ? int.Parse(args[0]) : 0;
     var w = new BluetoothLEAdvertisementWatcher(); w.ScanningMode = BluetoothLEScanningMode.Active;
@@ -31,7 +41,11 @@ class ApScan {
     };
     w.Stopped += (s, a) => { Console.Error.WriteLine("Scanner gestoppt: " + a.Error); Environment.Exit(2); };
     w.Start();
+    string conn = "";
     while (true) {
+      // Mit dem PC verbunden? Verbundene Bluetooth-Geräte mit „AirPods“ im Namen (alle 2 s, Zeile nur bei Änderung)
+      string jetzt = Verbunden() ? "{\"conn\":true}" : "{\"conn\":false}";
+      if (jetzt != conn) { conn = jetzt; lock (L) { Console.WriteLine(jetzt); Console.Out.Flush(); } }
       Thread.Sleep(2000);
       if (parent > 0) { try { if (Process.GetProcessById(parent).HasExited) return; } catch { return; } }
     }
