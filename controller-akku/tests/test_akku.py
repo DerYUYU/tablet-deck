@@ -84,3 +84,17 @@ def test_alarm_silent_while_charging_or_disconnected():
     assert not alarm.update(bat(15, charging=True))
     assert not alarm.update(None)
     assert alarm.update(bat(15))
+
+
+def test_status_for_deck(tmp_path):
+    import json
+    from akku import status_dict, write_status
+    assert status_dict(None, 5) == {"connected": False, "at": 5}
+    assert status_dict(Battery(35, True, False, "USB"), 7) == {
+        "connected": True, "percent": 35, "charging": True, "full": False, "connection": "USB", "at": 7}
+    ziel = tmp_path / "unter" / "status.json"
+    write_status(Battery(95, False, True, "Bluetooth"), ziel, now_ms=9)
+    assert json.loads(ziel.read_text(encoding="utf-8"))["percent"] == 95
+    assert not ziel.with_suffix(".tmp").exists()
+    write_status(None, ziel, now_ms=10)
+    assert json.loads(ziel.read_text(encoding="utf-8")) == {"connected": False, "at": 10}
