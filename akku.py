@@ -10,8 +10,11 @@ ohne Akku. Erst ein Feature-Report-Abruf (hier 0x05, Kalibrierung, 41 Byte)
 schaltet ihn auf 0x31 um.
 """
 
+import json
+import os
 import time
 from dataclasses import dataclass
+from pathlib import Path
 
 import hid
 
@@ -44,6 +47,29 @@ def parse_report(data) -> Battery | None:
     if charge == 0x2:
         return Battery(100, False, True, connection)
     return None  # 0xa/0xb/0xf: Temperatur-, Spannungs- oder Ladefehler
+
+
+# Statusdatei für andere Anzeigen (Tablet-Deck): bei jedem Lesen und Ausblenden neu geschrieben.
+STATUS_PATH = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "controller-akku" / "status.json"
+
+
+def status_dict(battery: Battery | None, now_ms: int) -> dict:
+    """Inhalt der Statusdatei; `at` ist die Zeit des Schreibens in Millisekunden (Unix)."""
+    if battery is None:
+        return {"connected": False, "at": now_ms}
+    return {"connected": True, "percent": battery.percent, "charging": battery.charging,
+            "full": battery.full, "connection": battery.connection, "at": now_ms}
+
+
+def write_status(battery: Battery | None, path: Path = STATUS_PATH, now_ms: int | None = None):
+    """Schreibt die Statusdatei atomar (erst .tmp, dann umbenennen). Fehler werden geschluckt."""
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(status_dict(battery, now_ms if now_ms is not None else int(time.time() * 1000))), encoding="utf-8")
+        os.replace(tmp, path)
+    except OSError:
+        pass
 
 
 def number_color(battery: Battery) -> str:

@@ -82,10 +82,12 @@ def main():
             action = scheduler.decide(akku.controller_present(), time.monotonic())
             if action == "hide":
                 tray_symbol.refresh(icon, None, size)
+                akku.write_status(None)
             elif action == "read":
                 battery = akku.read_battery()
                 scheduler.read_done(battery, time.monotonic())
                 tray_symbol.refresh(icon, battery, size)
+                akku.write_status(battery)
                 if alarm.update(battery):
                     icon.notify(f"Akku bei {battery.percent} %. Bitte bald laden.", "DualSense-Akku niedrig")
             wake.wait(PRESENCE_INTERVAL)
