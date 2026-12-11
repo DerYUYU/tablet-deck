@@ -351,6 +351,16 @@ function apRun(want) {
   }
 }
 process.on('exit', () => { if (apProc) try { apProc.kill(); } catch {} });
+// Controller-Akku: das Tray-Tool controller-akku schreibt bei jedem Lesen (alle 30 s) und Trennen eine Statusdatei.
+// Angezeigt nur, solange der Controller verbunden ist und die Datei frisch ist (läuft das Tool nicht, verschwindet die Anzeige).
+const PAD_FILE = path.join(process.env.LOCALAPPDATA || '', 'controller-akku', 'status.json');
+function padState() {
+  try {
+    const p = JSON.parse(fs.readFileSync(PAD_FILE, 'utf8'));
+    if (!p.connected || !(Date.now() - p.at < 90000)) return null;
+    return { percent: p.percent, charging: !!p.charging, full: !!p.full };
+  } catch { return null; }
+}
 function watchSys() {
   startMedia();
   setInterval(() => {
@@ -359,7 +369,7 @@ function watchSys() {
     tvRun(clients.size > 0);
     apRun(clients.size > 0);
     ffRun(clients.size > 0 && tv.on && !tv.min);
-    const msg = 'data: ' + JSON.stringify({ sys, media, tv, ap: apConn && ap && Date.now() - ap.at < 90000 ? ap : null }) + '\n\n';
+    const msg = 'data: ' + JSON.stringify({ sys, media, tv, ap: apConn && ap && Date.now() - ap.at < 90000 ? ap : null, pad: padState() }) + '\n\n';
     for (const res of clients) res.write(msg);
   }, 1000);
 }

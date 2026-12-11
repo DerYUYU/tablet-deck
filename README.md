@@ -9,7 +9,7 @@ A self-built stream deck: an old Android tablet (Galaxy Tab A 10.1) on a USB cab
 ## What it does
 
 - **Keys:** Discord mute, full mute and camera, start Discord, bring Pane (my agent workspace) to a remembered window position, media keys.
-- **Live top bar:** CPU, GPU (load and temperature) and RAM every second, AirPods battery (left and right, only while they are connected to the PC), the Spotify track with cover, date and time.
+- **Live top bar:** CPU, GPU (load and temperature) and RAM every second, PS5 controller battery (DualSense, from the sibling tool `controller-akku`, only while connected), AirPods battery (left and right, only while they are connected to the PC), the Spotify track with cover, date and time.
 - **Claude usage:** 5-hour and weekly limits with reset times.
 - **TradingView live:** while TradingView is open, a chart tile replaces the media keys; it is a real video stream of the window (also when it is covered), tap for fullscreen.
 - Goes black when the PC is off or the cable is unplugged and comes back on its own.

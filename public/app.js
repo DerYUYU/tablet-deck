@@ -155,6 +155,16 @@ function renderAp(a) {
   apVal('ap-l', a.l, a.lc); apVal('ap-r', a.r, a.rc);
 }
 
+// ---------- Controller-Akku neben den AirPods ----------
+// Wert vom Tray-Tool controller-akku (10-%-Stufen); rot bis 20 %, ⚡ beim Laden oder voll am Kabel
+function renderPad(p) {
+  $('pad').classList.toggle('on', !!p);
+  if (!p) return;
+  const e = $('pad-v'), kabel = p.charging || p.full;
+  e.innerHTML = p.percent + '<small>%</small>';
+  e.className = ((p.percent <= 20 && !kabel ? 'r' : '') + (kabel ? ' ch' : '')).trim();
+}
+
 // ---------- TradingView live ----------
 // Videostrom (MJPEG) vom PC; immer nur ein Bild-Element hängt am Strom: das Feld oder das Vollbild
 let tvLive = false;
@@ -202,7 +212,7 @@ function renderTv(t) {
 
 function listen() {
   const es = new EventSource('/api/events');
-  es.onmessage = e => { contact(true); try { const d = JSON.parse(e.data); if (d.limits) { limits = d.limits; renderLimits(); } if (d.sys) renderSys(d.sys); if (d.media) renderMedia(d.media); if ('ap' in d) renderAp(d.ap); if (d.tv) renderTv(d.tv); } catch {} };
+  es.onmessage = e => { contact(true); try { const d = JSON.parse(e.data); if (d.limits) { limits = d.limits; renderLimits(); } if (d.sys) renderSys(d.sys); if (d.media) renderMedia(d.media); if ('ap' in d) renderAp(d.ap); if ('pad' in d) renderPad(d.pad); if (d.tv) renderTv(d.tv); } catch {} };
   es.onopen = () => { contact(true); tvStreams(true); };   // nach einem Server-Neustart den Videostrom neu holen
   // Lebenszeichen kommen als Kommentar und lösen kein Ereignis aus; die Abfrage unten hält die Verbindung im Blick
 }
